@@ -626,6 +626,28 @@
       line-height: 1.5;
     }
     .pest-steps li { margin-bottom: 3px; }
+    .reanalyze-progress {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-3);
+      background: var(--sage-2);
+      border: 1px solid var(--sage-6);
+      font-size: 12.5px;
+      color: var(--sage-12);
+    }
+    .reanalyze-bar-track {
+      height: 6px;
+      border-radius: var(--radius-full);
+      background: var(--sage-4);
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .reanalyze-bar-fill {
+      height: 100%;
+      background: var(--jade-9);
+      width: 0%;
+      transition: width 0.25s ease;
+    }
     .reason-chip.selected-jade {
       background: var(--jade-3);
       border-color: var(--jade-7);
@@ -747,6 +769,7 @@
     <nav class="rx-segmented" aria-label="Navegación principal">
       <button class="rx-seg-item active" data-view="plants" onclick="switchView('plants')">Plantas</button>
       <button class="rx-seg-item" data-view="alerts" onclick="switchView('alerts')">Alertas <span class="rx-badge rx-badge-red" id="desk-alert-count" style="display:none;">0</span></button>
+      <button class="rx-seg-item" onclick="openBatchReanalyzeModal()">Reanalizar</button>
       <button class="rx-seg-item" onclick="openNewPlantModal()">+ Nueva</button>
       <button class="rx-seg-item" data-view="cloud" onclick="switchView('cloud')">Nube e IA</button>
     </nav>
@@ -860,6 +883,7 @@
         <button class="rx-btn rx-btn-solid" onclick="saveAIConfig()">Guardar clave de IA</button>
         <button class="rx-btn rx-btn-surface" onclick="testAIConfig()">Probar conexión</button>
         <button class="rx-btn rx-btn-red rx-btn-sm" onclick="clearAIConfig()">Quitar</button>
+        <button class="rx-btn rx-btn-soft" onclick="openBatchReanalyzeModal()">Reanalizar fotos</button>
       </div>
       <div id="ai-status" style="font-size:12px; color:var(--sage-11); margin-top:8px;"></div>
     </div>
@@ -931,6 +955,10 @@
   <button class="bnav-item" onclick="openNewPlantModal()">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>
     <span>Nueva</span>
+  </button>
+  <button class="bnav-item" onclick="openBatchReanalyzeModal()">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+    <span>Reanalizar</span>
   </button>
   <button class="bnav-item" data-view="cloud" onclick="switchView('cloud')">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
@@ -1011,6 +1039,11 @@
 <!-- Compare Dialog -->
 <div class="rx-overlay" id="compare-modal" onclick="if(event.target===this) closeModal('compare-modal')">
   <div class="rx-dialog" id="compare-content"></div>
+</div>
+
+<!-- Reanalyze Dialog -->
+<div class="rx-overlay" id="reanalyze-modal" onclick="if(event.target===this) closeModal('reanalyze-modal')">
+  <div class="rx-dialog" id="reanalyze-content"></div>
 </div>
 
 <div class="rx-toast" id="toast"></div>
@@ -1327,7 +1360,7 @@ function saveAIConfig() {
 }
 
 function clearAIConfig() {
-  localStorage.removeItem('balcon_gemini_key');
+  localStorage.removeItem('balcon_gemini_key'); localStorage.removeItem('balcon_gemini_model');
   loadAIInputs();
   showToast('Clave de IA eliminada');
 }
@@ -1335,22 +1368,61 @@ function clearAIConfig() {
 async function testAIConfig() {
   const k = document.getElementById('ai-key').value.trim() || getGeminiKey();
   if (!k) return showToast('Ingresa primero tu Gemini API Key');
-  document.getElementById('ai-status').textContent = 'Probando conexión con Gemini...';
+  document.getElementById('ai-status').textContent = 'Probando conexión y detectando modelo disponible...';
   try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(k)}`, {
+    localStorage.setItem('balcon_gemini_key', k);
+    const modelName = await resolveGeminiModel(k);
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(k)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ contents: [{ parts: [{ text: 'Responde solo OK' }] }] })
     });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    localStorage.setItem('balcon_gemini_key', k);
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      const msg = errBody?.error?.message || ('HTTP ' + res.status);
+      throw new Error(msg);
+    }
+    localStorage.setItem('balcon_gemini_model', modelName);
     loadAIInputs();
-    document.getElementById('ai-status').textContent = 'Conexión exitosa con Gemini Vision.';
-    showToast('Conexión con IA verificada');
+    document.getElementById('ai-status').textContent = `Conexión exitosa con modelo: ${modelName}`;
+    showToast(`IA lista (${modelName})`);
   } catch (e) {
     document.getElementById('ai-status').textContent = 'No se pudo conectar. Verifica que la API Key sea válida en aistudio.google.com/apikey.';
     showToast('Error verificando clave de IA');
   }
+}
+
+async function resolveGeminiModel(apiKey) {
+  const cached = (localStorage.getItem('balcon_gemini_model') || '').trim();
+  const preferredOrder = [
+    'gemini-2.5-flash',
+    'gemini-2.0-flash',
+    'gemini-2.0-flash-lite',
+    'gemini-1.5-flash',
+    'gemini-1.5-flash-8b'
+  ];
+
+  try {
+    const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+    if (listRes.ok) {
+      const data = await listRes.json();
+      const available = (data.models || [])
+        .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+        .map(m => (m.name || '').replace(/^models\//, ''));
+
+      if (available.length) {
+        if (cached && available.includes(cached)) return cached;
+        for (const pref of preferredOrder) {
+          if (available.includes(pref)) return pref;
+        }
+        const flashModel = available.find(name => name.includes('flash') && !name.includes('image') && !name.includes('audio') && !name.includes('tts'));
+        if (flashModel) return flashModel;
+        return available[0];
+      }
+    }
+  } catch {}
+
+  return cached || 'gemini-2.5-flash';
 }
 
 async function analyzePhotoWithAI(plant, dataUrl, photoTag = 'Evolución general') {
@@ -1358,7 +1430,7 @@ async function analyzePhotoWithAI(plant, dataUrl, photoTag = 'Evolución general
   if (!key) return null;
 
   const base64Data = dataUrl.split(',')[1];
-  const isUnidentified = plant.status === 'Info pendiente' || /por identificar|por confirmar/i.test(`${plant.name} ${plant.sci}`);
+  const isUnidentified = plant.status === 'Info pendiente' || /por identificar|por confirmar|maceta morada/i.test(`${plant.name} ${plant.sci} ${plant.nickname || ''}`);
 
   let prompt = '';
   if (photoTag === 'Plaga') {
@@ -1378,8 +1450,11 @@ Responde ÚNICAMENTE un objeto JSON válido con esta estructura exacta:
 {
   "is_plant": true o false,
   "matches_species": true o false,
-  "detected_name": "Nombre común en español de la planta que ves",
+  "detected_name": "Nombre común botánico correcto en español de la planta que ves (nunca uses nombres de maceta como 'Maceta morada')",
   "detected_scientific": "Nombre científico aproximado o vacío",
+  "should_rename_plant": true o false (pon true si el nombre oficial actual "${plant.name}" es incorrecto, genérico/descriptivo como 'Planta por identificar' o 'Maceta morada', o está pendiente de identificar y la foto muestra claramente la especie real),
+  "suggested_official_name": "Si should_rename_plant es true, el nombre común botánico correcto en español (ej. 'Kalanchoe', 'Ficus microcarpa', etc.); si no, cadena vacía.",
+  "clear_incorrect_nickname": true o false (pon true si el apodo actual "${plant.nickname || ''}" describe la maceta o es erróneo como 'Maceta morada' cuando no corresponde a la planta; si es un apodo válido o está vacío, pon false),
   "mismatch_explanation": "Si matches_species es false, explica brevemente en 1 frase por qué no corresponde a ${plant.name}. Si coincide, deja cadena vacía.",
   "pest_detected": true o false,
   "pest_name": "Nombre específico de la plaga o enfermedad detectada (o 'Sin plaga clara visible' si no se distingue)",
@@ -1412,7 +1487,8 @@ Analiza la imagen y responde ÚNICAMENTE un objeto JSON válido con esta estruct
 }`;
   }
 
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+  const modelName = await resolveGeminiModel(key);
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(key)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -1428,10 +1504,16 @@ Analiza la imagen y responde ÚNICAMENTE un objeto JSON válido con esta estruct
       }
     })
   });
-  if (!res.ok) throw new Error('Error de Gemini API: ' + res.status);
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    const apiMsg = errBody?.error?.message ? `: ${errBody.error.message}` : '';
+    throw new Error(`Error de Gemini API (${res.status})${apiMsg}`);
+  }
+  localStorage.setItem('balcon_gemini_model', modelName);
   const json = await res.json();
   const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-  return JSON.parse(rawText);
+  const cleaned = rawText.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+  return JSON.parse(cleaned);
 }
 
 function findMatchingPlantInInventory(detectedName = '', detectedSci = '', excludeId = '') {
@@ -1835,7 +1917,10 @@ function openPlantDetail(id, carriedPhoto = null, carriedTag = 'Evolución gener
               <span class="rx-badge ${getStatusBadgeClass(l.status)}">${escapeHTML(l.status)}</span>
               ${l.aiVerified ? `<span class="rx-badge rx-badge-jade">IA verificada</span>` : ''}
             </div>
-            <button class="rx-btn rx-btn-red rx-btn-sm" onclick="deleteLog('${p.id}', '${l.id}')">Borrar</button>
+            <div style="display:flex; gap:6px; flex-shrink:0;">
+              ${l.photo ? `<button class="rx-btn rx-btn-surface rx-btn-sm" onclick="reanalyzeSingleLog('${p.id}', '${l.id}')">Reanalizar</button>` : ''}
+              <button class="rx-btn rx-btn-red rx-btn-sm" onclick="deleteLog('${p.id}', '${l.id}')">Borrar</button>
+            </div>
           </div>
           ${l.pestReport ? `
             <div class="rx-callout rx-callout-red" style="margin-top:8px; padding:10px 12px;">
@@ -2308,6 +2393,247 @@ function updateSliderPos(val) {
   const div = document.getElementById('cmp-div');
   if (clip) clip.style.clipPath = `inset(0 0 0 ${val}%)`;
   if (div) div.style.left = `${val}%`;
+}
+
+/* ===================== REANALYZE ENGINE (STATUS + SPECIES NAME REDEFINITION) ===================== */
+let _reanalyzeCancelFlag = false;
+
+function getAllSavedPhotos() {
+  const items = [];
+  state.plants.forEach(p => {
+    const sortedLogs = [...(p.logs || [])].sort((a, b) => b.date.localeCompare(a.date));
+    sortedLogs.forEach((l, idx) => {
+      if (l.photo) {
+        items.push({
+          plantId: p.id,
+          logId: l.id,
+          isLatestForPlant: idx === 0,
+          date: l.date,
+          photoTag: l.photoTag || 'Evolución general',
+          photo: l.photo,
+          aiVerified: Boolean(l.aiVerified)
+        });
+      }
+    });
+  });
+  return items;
+}
+
+function applyAIResultToPlantAndLog(plant, log, aiRes, { allowNameRedefine = true } = {}) {
+  const st = aiRes.suggested_status || log.status || 'Saludable';
+  const reasons = Array.isArray(aiRes.specific_reasons) && aiRes.specific_reasons.length
+    ? aiRes.specific_reasons
+    : (st === 'Saludable' ? [] : (aiRes.recommended_action ? [aiRes.recommended_action] : []));
+
+  log.status = st;
+  log.reasons = reasons;
+  if (aiRes.recommended_action) {
+    log.note = aiRes.recommended_action;
+  }
+  log.aiVerified = aiRes.matches_species !== false;
+
+  if (log.photoTag === 'Plaga' && aiRes.pest_name) {
+    log.pestReport = {
+      name: aiRes.pest_name,
+      severity: aiRes.pest_severity || 'Moderada',
+      isolation: Boolean(aiRes.isolation_needed),
+      symptoms: aiRes.pest_symptoms || '',
+      steps: Array.isArray(aiRes.treatment_steps) ? aiRes.treatment_steps : []
+    };
+  }
+
+  // Redefine plant name if AI indicates current name is inaccurate / placeholder
+  let renamedTo = null;
+  const proposedName = (aiRes.suggested_official_name || aiRes.detected_name || '').trim();
+  const isGenericOrWrongName =
+    aiRes.should_rename_plant === true ||
+    plant.status === 'Info pendiente' ||
+    /por identificar|por confirmar|maceta morada/i.test(`${plant.name} ${plant.sci || ''}`);
+
+  if (allowNameRedefine && aiRes.is_plant !== false && isGenericOrWrongName && proposedName) {
+    if (proposedName.toLowerCase() !== (plant.name || '').toLowerCase()) {
+      plant.name = proposedName;
+      renamedTo = proposedName;
+    }
+    if (aiRes.detected_scientific && aiRes.detected_scientific.trim()) {
+      plant.sci = aiRes.detected_scientific.trim();
+    }
+    if (aiRes.clear_incorrect_nickname && plant.nickname && /maceta/i.test(plant.nickname)) {
+      plant.nickname = '';
+    }
+    if (plant.status === 'Info pendiente') {
+      plant.status = st;
+    }
+  }
+
+  // Keep plant's top-level status & active reasons aligned with its most recent log
+  const newestLog = [...(plant.logs || [])].sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (newestLog && newestLog.id === log.id) {
+    plant.status = st;
+    plant.attentionReasons = st === 'Saludable'
+      ? []
+      : (reasons.length ? reasons : (log.note ? [log.note] : []));
+  }
+
+  return renamedTo;
+}
+
+async function reanalyzeSingleLog(plantId, logId) {
+  if (!getGeminiKey()) {
+    showToast('Configura tu Gemini API Key en Nube e IA primero');
+    closeModal('detail-modal');
+    switchView('cloud');
+    return;
+  }
+  const plant = state.plants.find(x => x.id === plantId);
+  const log = plant?.logs?.find(x => x.id === logId);
+  if (!plant || !log || !log.photo) return;
+
+  showToast(`Reanalizando foto de ${getDisplayName(plant)}...`);
+  try {
+    const res = await analyzePhotoWithAI(plant, log.photo, log.photoTag || 'Evolución general');
+    if (res.matches_species === false || res.is_plant === false) {
+      log.aiVerified = false;
+      log.reasons = [`Alerta de especie: la foto parece ser de "${res.detected_name || 'otra planta'}" y no de "${plant.name}".`];
+      plant.status = 'Requiere atención';
+      plant.attentionReasons = log.reasons;
+      await saveLocalState();
+      renderPlants();
+      openPlantDetail(plantId);
+      showToast(`Alerta: esta foto no corresponde a ${plant.name}`);
+      return;
+    }
+
+    const renamedTo = applyAIResultToPlantAndLog(plant, log, res, { allowNameRedefine: true });
+    await saveLocalState();
+    renderPlants();
+    openPlantDetail(plantId);
+    showToast(renamedTo ? `Nombre actualizado a "${renamedTo}" y estado revisado` : 'Estado y recomendaciones actualizados');
+  } catch (err) {
+    showToast('Error al reanalizar: ' + err.message);
+  }
+}
+
+function openBatchReanalyzeModal() {
+  const allPhotos = getAllSavedPhotos();
+  const unverified = allPhotos.filter(x => !x.aiVerified);
+  const hasKey = Boolean(getGeminiKey());
+
+  document.getElementById('reanalyze-content').innerHTML = `
+    <div class="rx-dialog-header">
+      <div>
+        <h2 class="rx-dialog-title">Reanalizar fotos con IA</h2>
+        <div style="font-size:12px; color:var(--sage-10);">Actualiza el estado, motivos específicos y redefine nombres incorrectos según la foto</div>
+      </div>
+      <button class="rx-btn rx-btn-surface rx-btn-icon" onclick="_reanalyzeCancelFlag=true; closeModal('reanalyze-modal')" aria-label="Cerrar">✕</button>
+    </div>
+
+    ${!hasKey ? `
+      <div class="rx-callout rx-callout-amber" style="margin-bottom:12px;">
+        <div class="rx-callout-body">
+          <strong>Falta tu Gemini API Key.</strong> Agrega tu clave gratuita en <strong>Nube e IA</strong> para poder reanalizar fotos y detectar el nombre correcto de cada planta.
+          <div style="margin-top:8px;">
+            <button class="rx-btn rx-btn-solid rx-btn-sm" onclick="closeModal('reanalyze-modal'); switchView('cloud');">Ir a Nube e IA</button>
+          </div>
+        </div>
+      </div>
+    ` : `
+      <div class="rx-callout rx-callout-sage" style="margin-bottom:12px;">
+        <div class="rx-callout-body">
+          Fotos guardadas en total: <strong>${allPhotos.length}</strong> · Pendientes de análisis IA: <strong id="reanalyze-pending-count">${unverified.length}</strong>.<br />
+          Si una planta tiene un nombre incorrecto o genérico (como <em>Maceta morada</em> o <em>Planta por identificar</em>), la IA redefinirá el nombre según lo que se vea en la foto.
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+        <button id="btn-run-unverified" class="rx-btn rx-btn-solid" onclick="runBatchReanalyze(false)" ${unverified.length === 0 ? 'disabled' : ''}>
+          Reanalizar pendientes (${unverified.length})
+        </button>
+        <button id="btn-run-all" class="rx-btn rx-btn-surface" onclick="runBatchReanalyze(true)" ${allPhotos.length === 0 ? 'disabled' : ''}>
+          Reanalizar todas las fotos (${allPhotos.length})
+        </button>
+      </div>
+    `}
+
+    <div id="reanalyze-progress-box"></div>
+  `;
+
+  openModal('reanalyze-modal');
+}
+
+async function runBatchReanalyze(includeAlreadyVerified = false) {
+  const allPhotos = getAllSavedPhotos();
+  const queue = includeAlreadyVerified ? allPhotos : allPhotos.filter(x => !x.aiVerified);
+  if (!queue.length) return showToast('No hay fotos para reanalizar');
+
+  _reanalyzeCancelFlag = false;
+  const btnUnv = document.getElementById('btn-run-unverified');
+  const btnAll = document.getElementById('btn-run-all');
+  if (btnUnv) btnUnv.disabled = true;
+  if (btnAll) btnAll.disabled = true;
+
+  const box = document.getElementById('reanalyze-progress-box');
+  let done = 0, renamedCount = 0, mismatchCount = 0, errorCount = 0;
+
+  for (const item of queue) {
+    if (_reanalyzeCancelFlag) break;
+    const plant = state.plants.find(x => x.id === item.plantId);
+    const log = plant?.logs?.find(x => x.id === item.logId);
+    if (!plant || !log) continue;
+
+    const pct = Math.round((done / queue.length) * 100);
+    box.innerHTML = `
+      <div class="reanalyze-progress">
+        <div style="display:flex; justify-content:space-between; gap:8px;">
+          <span>Analizando <strong>${escapeHTML(getDisplayName(plant))}</strong> (${item.date})...</span>
+          <strong>${done + 1} / ${queue.length}</strong>
+        </div>
+        <div class="reanalyze-bar-track"><div class="reanalyze-bar-fill" style="width:${pct}%;"></div></div>
+      </div>
+    `;
+
+    try {
+      const res = await analyzePhotoWithAI(plant, item.photo, item.photoTag);
+      if (res.matches_species === false || res.is_plant === false) {
+        mismatchCount++;
+        log.aiVerified = false;
+        log.reasons = [`Alerta de especie: la foto parece ser de "${res.detected_name || 'otra planta'}" y no de "${plant.name}".`];
+        plant.status = 'Requiere atención';
+        plant.attentionReasons = log.reasons;
+      } else {
+        const renamedTo = applyAIResultToPlantAndLog(plant, log, res, { allowNameRedefine: true });
+        if (renamedTo) renamedCount++;
+      }
+      await saveLocalState(false);
+    } catch {
+      errorCount++;
+    }
+
+    done++;
+    // Small delay to stay gentle with free-tier rate limits
+    await new Promise(r => setTimeout(r, 450));
+  }
+
+  if (getSupabaseConfig()) await pushToSupabase();
+  renderPlants();
+
+  const finalPct = Math.round((done / queue.length) * 100);
+  box.innerHTML = `
+    <div class="rx-callout rx-callout-jade" style="margin-top:8px;">
+      <div class="rx-callout-body">
+        <strong>Proceso finalizado (${done}/${queue.length} fotos revisadas).</strong>
+        <ul style="margin:5px 0 0; padding-left:18px; font-size:12.5px;">
+          <li>Nombres redefinidos automáticamente: <strong>${renamedCount}</strong></li>
+          <li>Alertas de especie distinta en su ficha: <strong>${mismatchCount}</strong></li>
+          ${errorCount ? `<li>Fotos con error temporal: <strong>${errorCount}</strong></li>` : ''}
+        </ul>
+      </div>
+    </div>
+    <div class="reanalyze-bar-track" style="margin-top:8px;"><div class="reanalyze-bar-fill" style="width:${finalPct}%;"></div></div>
+  `;
+  if (btnUnv) btnUnv.disabled = getAllSavedPhotos().filter(x => !x.aiVerified).length === 0;
+  if (btnAll) btnAll.disabled = false;
+  showToast('Reanálisis completado');
 }
 
 /* ===================== NEW / EDIT PLANT ===================== */
