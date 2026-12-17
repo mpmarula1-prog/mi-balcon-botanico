@@ -596,6 +596,36 @@
       color: var(--amber-12);
       font-weight: 600;
     }
+    .photo-tag-chip {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 11px;
+      border-radius: var(--radius-full);
+      border: 1px solid var(--sage-6);
+      background: var(--sage-1);
+      color: var(--sage-11);
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .photo-tag-chip:hover { border-color: var(--sage-8); color: var(--sage-12); }
+    .photo-tag-chip.active {
+      background: var(--sage-12);
+      color: #fff;
+      border-color: var(--sage-12);
+    }
+    .photo-tag-chip.active-plaga {
+      background: var(--red-9);
+      color: #fff;
+      border-color: var(--red-9);
+    }
+    .pest-steps {
+      margin: 6px 0 0;
+      padding-left: 18px;
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+    .pest-steps li { margin-bottom: 3px; }
     .reason-chip.selected-jade {
       background: var(--jade-3);
       border-color: var(--jade-7);
@@ -1033,6 +1063,79 @@ const DIAGNOSTIC_PRESETS = [
   'Necesita trasplante / raíces expuestas'
 ];
 
+const PHOTO_TAGS = [
+  'Evolución general',
+  'Plaga',
+  'Floración',
+  'Poda',
+  'Raíces / sustrato',
+  'Detalle hoja'
+];
+
+const COMMON_PESTS_GUIDE = {
+  'Cochinilla algodonosa': {
+    severity: 'Moderada',
+    isolation: true,
+    symptoms: 'Masas blancas algodonosas en tallos, axilas o envés de hojas.',
+    steps: [
+      'Aísla la maceta de las demás plantas del balcón para evitar contagio.',
+      'Retira manualmente los focos visibles con un copito de algodón empapado en alcohol al 70 %.',
+      'Atomiza jabón potásico diluido (10 ml por litro de agua) al final de la tarde, cubriendo bien el envés.',
+      'Repite la aplicación cada 5–7 días durante 3 semanas hasta cortar el ciclo de huevos.'
+    ]
+  },
+  'Pulgón': {
+    severity: 'Moderada',
+    isolation: true,
+    symptoms: 'Insectos pequeños (verdes, negros o amarillos) agrupados en brotes tiernos y capullos.',
+    steps: [
+      'Lava los brotes afectados con un chorro suave de agua para desprender la mayoría de pulgones.',
+      'Aplica jabón potásico o aceite de neem diluido al atardecer (nunca con sol directo).',
+      'Revisa el envés y brotes nuevos a los 4 días y repite si reaparecen.'
+    ]
+  },
+  'Araña roja': {
+    severity: 'Moderada',
+    isolation: true,
+    symptoms: 'Punteado amarillento fino en hojas y telarañas muy delgadas en el envés.',
+    steps: [
+      'Aísla la planta; la araña roja se propaga rápido en ambientes secos y cálidos.',
+      'Limpia hojas por ambos lados con agua jabonosa suave o jabón potásico + aceite de neem al atardecer.',
+      'Aumenta la ventilación y evita estrés por sequía; repite el tratamiento cada 4–5 días (3 veces).'
+    ]
+  },
+  'Mosca blanca': {
+    severity: 'Moderada',
+    isolation: true,
+    symptoms: 'Mosquitas blancas diminutas que vuelan al mover las hojas y melaza pegajosa.',
+    steps: [
+      'Coloca trampas cromáticas amarillas cerca de la maceta para atrapar adultos.',
+      'Atomiza jabón potásico con aceite de neem en el envés de las hojas al atardecer (donde ponen huevos).',
+      'Repite cada 5 días durante 2–3 semanas.'
+    ]
+  },
+  'Trips': {
+    severity: 'Moderada',
+    isolation: true,
+    symptoms: 'Manchas plateadas o bronceadas en las hojas con puntitos negros diminutos.',
+    steps: [
+      'Poda y desecha las hojas o flores más dañadas (no las dejes en el sustrato).',
+      'Aplica jabón potásico + aceite de neem cubriendo bien pliegues y envés al atardecer.',
+      'Repite cada 5 días durante 3 semanas y usa trampas adhesivas azules o amarillas.'
+    ]
+  },
+  'Hongo / Oídio': {
+    severity: 'Moderada',
+    isolation: true,
+    symptoms: 'Polvillo blanco harinoso o manchas oscuras concéntricas en las hojas.',
+    steps: [
+      'Retira las hojas más afectadas con tijera desinfectada con alcohol y evita mojar el follaje al regar.',
+      'Mejora la separación y circulación de aire entre macetas.',
+      'Aplica fungicida suave (bicarbonato de potasio o fungicida cúprico/orgánico) al final de la tarde cada 7 días.'
+    ]
+  }
+};
+
 /* ===================== STATE & INDEXEDDB ===================== */
 const DB_NAME = 'MiBalconBotanicoDB';
 const DB_VERSION = 1;
@@ -1048,6 +1151,8 @@ let currentFilter = 'all';
 let activePlantId = null;
 let pendingPhotoDataUrl = null;
 let pendingAIResult = null;
+let pendingPestReport = null;
+let selectedPhotoTag = 'Evolución general';
 let selectedDiagnosticReasons = new Set();
 
 function openDB() {
@@ -1110,6 +1215,27 @@ function getLatestPhotoLog(plant) {
   if (!plant.logs || !plant.logs.length) return null;
   const withPhoto = plant.logs.filter(l => l.photo).sort((a, b) => b.date.localeCompare(a.date));
   return withPhoto[0] || null;
+}
+function getComparablePhotoGroups(plant) {
+  const byTag = {};
+  (plant.logs || []).forEach(l => {
+    if (!l.photo) return;
+    const tag = l.photoTag || 'Evolución general';
+    if (!byTag[tag]) byTag[tag] = [];
+    byTag[tag].push(l);
+  });
+  return Object.entries(byTag)
+    .filter(([, photos]) => photos.length >= 2)
+    .map(([tag, photos]) => ({
+      tag,
+      photos: photos.sort((a, b) => a.date.localeCompare(b.date))
+    }));
+}
+function getPhotoTagBadgeClass(tag) {
+  if (tag === 'Plaga') return 'rx-badge-red';
+  if (tag === 'Floración') return 'rx-badge-jade';
+  if (tag === 'Poda' || tag === 'Raíces / sustrato') return 'rx-badge-amber';
+  return 'rx-badge-sage';
 }
 function getPhotoStatus(plant) {
   const latest = getLatestPhotoLog(plant);
@@ -1227,14 +1353,46 @@ async function testAIConfig() {
   }
 }
 
-async function analyzePhotoWithAI(plant, dataUrl) {
+async function analyzePhotoWithAI(plant, dataUrl, photoTag = 'Evolución general') {
   const key = getGeminiKey();
   if (!key) return null;
 
   const base64Data = dataUrl.split(',')[1];
   const isUnidentified = plant.status === 'Info pendiente' || /por identificar|por confirmar/i.test(`${plant.name} ${plant.sci}`);
 
-  const prompt = `Eres un botánico experto evaluando la foto de una planta de balcón.
+  let prompt = '';
+  if (photoTag === 'Plaga') {
+    prompt = `Eres un fitopatólogo y botánico experto analizando una foto con etiqueta "Plaga" de una planta de balcón.
+La ficha corresponde a:
+- Nombre oficial: "${plant.name}"
+- Nombre científico: "${plant.sci || 'No especificado'}"
+- Notas de la planta: "${plant.notes || ''}"
+- ¿Ficha pendiente de identificar?: ${isUnidentified ? 'SÍ' : 'NO'}
+
+Analiza la foto enfocándote en:
+1) Verificar si la imagen corresponde a esta planta (ten en cuenta que si es un acercamiento/macro de una hoja o tallo con plaga, no marques mismatch salvo que sea claramente OTRA especie distinta o un objeto no vegetal).
+2) Identificar la plaga o enfermedad específica visible (ej. Cochinilla algodonosa, Pulgón, Araña roja, Mosca blanca, Trips, Minador, Oídio/Hongo, etc.).
+3) Dar pasos concretos y seguros de tratamiento específicos para ESA plaga y respetando las características de "${plant.name}" (por ejemplo, sin mojar hojas peludas en Gloxinia).
+
+Responde ÚNICAMENTE un objeto JSON válido con esta estructura exacta:
+{
+  "is_plant": true o false,
+  "matches_species": true o false,
+  "detected_name": "Nombre común en español de la planta que ves",
+  "detected_scientific": "Nombre científico aproximado o vacío",
+  "mismatch_explanation": "Si matches_species es false, explica brevemente en 1 frase por qué no corresponde a ${plant.name}. Si coincide, deja cadena vacía.",
+  "pest_detected": true o false,
+  "pest_name": "Nombre específico de la plaga o enfermedad detectada (o 'Sin plaga clara visible' si no se distingue)",
+  "pest_severity": "Leve" | "Moderada" | "Severa" | "Ninguna",
+  "isolation_needed": true o false,
+  "pest_symptoms": "Descripción breve y exacta de lo que ves en la foto (ej. puntos blancos algodonosos en el envés de las hojas).",
+  "treatment_steps": ["Paso 1 concreto para tratar ESTA plaga", "Paso 2 concreto", "Paso 3 frecuencia de repetición o prevención"],
+  "suggested_status": "Saludable" | "En observación" | "Requiere atención" | "Urgente",
+  "specific_reasons": ["1 a 3 hallazgos concretos vistos en la foto"],
+  "recommended_action": "Resumen de 1 frase con la acción inmediata."
+}`;
+  } else {
+    prompt = `Eres un botánico experto evaluando la foto de una planta de balcón (etiqueta de foto: "${photoTag}").
 La ficha donde el usuario está subiendo esta foto corresponde a:
 - Nombre oficial: "${plant.name}"
 - Nombre científico: "${plant.sci || 'No especificado'}"
@@ -1252,6 +1410,7 @@ Analiza la imagen y responde ÚNICAMENTE un objeto JSON válido con esta estruct
   "specific_reasons": ["Lista de 1 a 3 hallazgos visuales CONCRETOS y específicos observados en la foto. Si está saludable, describe signos positivos concretos como 'Follaje verde firme sin manchas'. Si requiere atención o es urgente, explica EXACTAMENTE por qué: ej. 'Hojas inferiores amarillentas', 'Puntas secas', 'Espigas florales debilitando la planta', 'Posible cochinilla blanca'."],
   "recommended_action": "1 acción concreta y breve para el usuario."
 }`;
+  }
 
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
     method: 'POST',
@@ -1539,19 +1698,20 @@ function renderAlerts() {
 }
 
 /* ===================== PLANT DETAIL DIALOG ===================== */
-function openPlantDetail(id, carriedPhoto = null) {
+function openPlantDetail(id, carriedPhoto = null, carriedTag = 'Evolución general') {
   const p = state.plants.find(x => x.id === id);
   if (!p) return;
   activePlantId = id;
   pendingPhotoDataUrl = carriedPhoto;
   pendingAIResult = null;
+  pendingPestReport = null;
+  selectedPhotoTag = carriedTag || 'Evolución general';
   selectedDiagnosticReasons = new Set();
 
-  const photoLogs = (p.logs || []).filter(l => l.photo);
+  const comparableGroups = getComparablePhotoGroups(p);
   const ps = getPhotoStatus(p);
   const hasNick = Boolean(p.nickname && p.nickname.trim());
   const activeReasons = getPlantActiveReasons(p);
-  const needsReasonBox = (p.status === 'Requiere atención' || p.status === 'Urgente' || p.status === 'En observación');
 
   document.getElementById('detail-content').innerHTML = `
     <div class="rx-dialog-header">
@@ -1592,13 +1752,25 @@ function openPlantDetail(id, carriedPhoto = null) {
     </div>
 
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
-      ${photoLogs.length >= 2 ? `<button class="rx-btn rx-btn-soft rx-btn-sm" onclick="openCompareModal('${p.id}')">Comparar Antes y Después</button>` : ''}
+      ${comparableGroups.length > 0 ? `<button class="rx-btn rx-btn-soft rx-btn-sm" onclick="openCompareModal('${p.id}')">Comparar Antes y Después (${comparableGroups.length === 1 ? escapeHTML(comparableGroups[0].tag) : comparableGroups.length + ' etiquetas'})</button>` : ''}
       <button class="rx-btn rx-btn-surface rx-btn-sm" onclick="copyPlantLink('${p.id}')">Copiar enlace directo</button>
     </div>
 
     <!-- Photo Upload & Diagnosis Section -->
     <div class="rx-card" style="background:var(--sage-2);">
       <div style="font-size:14px; font-weight:600; margin-bottom:8px;">Subir nueva foto y diagnóstico</div>
+
+      <div class="rx-field" style="margin-bottom:10px;">
+        <label class="rx-label">Etiqueta de la foto (solo se comparan fotos con la misma etiqueta)</label>
+        <div class="reason-chip-group" id="photo-tag-group">
+          ${PHOTO_TAGS.map(t => {
+            const isActive = t === selectedPhotoTag;
+            const cls = isActive ? (t === 'Plaga' ? 'active-plaga' : 'active') : '';
+            return `<button type="button" class="photo-tag-chip ${cls}" data-tag="${escapeHTML(t)}" onclick="selectPhotoTag('${escapeHTML(t)}')">${escapeHTML(t)}</button>`;
+          }).join('')}
+        </div>
+      </div>
+
       <div class="rx-grid-2" style="margin-bottom:10px;">
         <label class="rx-btn rx-btn-solid" style="cursor:pointer;">
           Tomar foto
@@ -1614,7 +1786,7 @@ function openPlantDetail(id, carriedPhoto = null) {
         <img id="photo-preview-img" src="${carriedPhoto || ''}" style="width:100%; max-height:220px; object-fit:cover; border-radius:var(--radius-3); border:1px solid var(--sage-6);" />
       </div>
 
-      <!-- AI Verification & Species Mismatch Output -->
+      <!-- AI Verification, Species Mismatch & Pest Analysis Output -->
       <div id="ai-feedback-slot"></div>
 
       <div class="rx-grid-2" style="margin-top:8px;">
@@ -1634,7 +1806,7 @@ function openPlantDetail(id, carriedPhoto = null) {
         </div>
       </div>
 
-      <!-- Specific Reasons Picker (always shown when attention/urgent/observation) -->
+      <!-- Specific Reasons Picker -->
       <div id="reasons-picker-wrap" class="rx-field" style="display:none;">
         <label class="rx-label">Motivo específico (¿por qué requiere atención?)</label>
         <div class="reason-chip-group" id="diag-chips">
@@ -1652,16 +1824,34 @@ function openPlantDetail(id, carriedPhoto = null) {
 
     <div class="section-heading">Historial visual (${(p.logs || []).length})</div>
     <div class="timeline">
-      ${(p.logs || []).length ? [...p.logs].sort((a,b) => b.date.localeCompare(a.date)).map(l => `
+      ${(p.logs || []).length ? [...p.logs].sort((a,b) => b.date.localeCompare(a.date)).map(l => {
+        const tag = l.photoTag || 'Evolución general';
+        return `
         <div class="log-card">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
               <strong>${l.date}</strong>
+              <span class="rx-badge ${getPhotoTagBadgeClass(tag)}">${escapeHTML(tag)}</span>
               <span class="rx-badge ${getStatusBadgeClass(l.status)}">${escapeHTML(l.status)}</span>
               ${l.aiVerified ? `<span class="rx-badge rx-badge-jade">IA verificada</span>` : ''}
             </div>
             <button class="rx-btn rx-btn-red rx-btn-sm" onclick="deleteLog('${p.id}', '${l.id}')">Borrar</button>
           </div>
+          ${l.pestReport ? `
+            <div class="rx-callout rx-callout-red" style="margin-top:8px; padding:10px 12px;">
+              <div class="rx-callout-body">
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <strong>Plaga: ${escapeHTML(l.pestReport.name)}</strong>
+                  ${l.pestReport.severity && l.pestReport.severity !== 'Ninguna' ? `<span class="rx-badge rx-badge-red">Severidad: ${escapeHTML(l.pestReport.severity)}</span>` : ''}
+                  ${l.pestReport.isolation ? `<span class="rx-badge rx-badge-amber">Aislar maceta</span>` : ''}
+                </div>
+                ${l.pestReport.symptoms ? `<div style="font-size:12.5px; margin-top:4px;">${escapeHTML(l.pestReport.symptoms)}</div>` : ''}
+                ${Array.isArray(l.pestReport.steps) && l.pestReport.steps.length ? `
+                  <ol class="pest-steps">${l.pestReport.steps.map(s => `<li>${escapeHTML(s)}</li>`).join('')}</ol>
+                ` : ''}
+              </div>
+            </div>
+          ` : ''}
           ${l.reasons && l.reasons.length ? `
             <ul style="margin:6px 0 0; padding-left:18px; font-size:12.5px; color:var(--sage-12);">
               ${l.reasons.map(r => `<li>${escapeHTML(r)}</li>`).join('')}
@@ -1670,7 +1860,8 @@ function openPlantDetail(id, carriedPhoto = null) {
           ${l.note ? `<p style="margin:6px 0 0; font-size:12.5px; color:var(--sage-11);">${escapeHTML(l.note)}</p>` : ''}
           ${l.photo ? `<img src="${l.photo}" alt="Foto ${l.date}" />` : ''}
         </div>
-      `).join('') : `<div style="font-size:13px; color:var(--sage-10);">Aún no hay fotos guardadas para esta planta.</div>`}
+      `;
+      }).join('') : `<div style="font-size:13px; color:var(--sage-10);">Aún no hay fotos guardadas para esta planta.</div>`}
     </div>
 
     <div class="divider"></div>
@@ -1680,7 +1871,86 @@ function openPlantDetail(id, carriedPhoto = null) {
   `;
 
   openModal('detail-modal');
-  if (carriedPhoto) runPhotoAnalysis();
+  if (carriedPhoto) {
+    runPhotoAnalysis();
+  } else if (selectedPhotoTag === 'Plaga' && !getGeminiKey()) {
+    renderManualPestPicker();
+  }
+}
+
+function selectPhotoTag(tag) {
+  selectedPhotoTag = tag;
+  pendingPestReport = null;
+  document.querySelectorAll('#photo-tag-group .photo-tag-chip').forEach(btn => {
+    const t = btn.dataset.tag;
+    btn.classList.remove('active', 'active-plaga');
+    if (t === tag) btn.classList.add(t === 'Plaga' ? 'active-plaga' : 'active');
+  });
+
+  if (tag === 'Plaga') {
+    const stEl = document.getElementById('log-status');
+    if (stEl && stEl.value === 'Saludable') {
+      stEl.value = 'Requiere atención';
+      onLogStatusChange();
+    }
+  }
+
+  if (pendingPhotoDataUrl) {
+    runPhotoAnalysis();
+  } else if (tag === 'Plaga' && !getGeminiKey()) {
+    renderManualPestPicker();
+  } else {
+    const slot = document.getElementById('ai-feedback-slot');
+    if (slot) slot.innerHTML = '';
+  }
+}
+
+function renderManualPestPicker(selectedPestName = null) {
+  const slot = document.getElementById('ai-feedback-slot');
+  if (!slot) return;
+  const guide = selectedPestName ? COMMON_PESTS_GUIDE[selectedPestName] : null;
+  slot.innerHTML = `
+    <div class="rx-callout rx-callout-amber" style="margin-bottom:10px;">
+      <div class="rx-callout-body">
+        <strong>Modo Plaga (sin IA automática configurada):</strong>
+        <div style="font-size:12.5px; margin-top:2px;">
+          Para analizar la plaga automáticamente desde la foto, activa tu clave gratuita en <strong>Nube e IA</strong>; o selecciona abajo la plaga que ves para ver recomendaciones específicas:
+        </div>
+        <div class="reason-chip-group" style="margin-top:8px;">
+          ${Object.keys(COMMON_PESTS_GUIDE).map(name => `
+            <button type="button" class="reason-chip ${selectedPestName === name ? 'selected' : ''}" onclick="pickManualPest('${escapeHTML(name)}')">${escapeHTML(name)}</button>
+          `).join('')}
+        </div>
+        ${guide ? `
+          <div style="margin-top:10px; padding-top:8px; border-top:1px solid var(--amber-6);">
+            <strong>Tratamiento específico para ${escapeHTML(selectedPestName)}:</strong>
+            <div style="font-size:12px; margin-top:2px;">${escapeHTML(guide.symptoms)}</div>
+            <ol class="pest-steps">${guide.steps.map(s => `<li>${escapeHTML(s)}</li>`).join('')}</ol>
+          </div>
+        ` : ''}
+        <div style="margin-top:8px;">
+          <button type="button" class="rx-btn rx-btn-surface rx-btn-sm" onclick="closeModal('detail-modal'); switchView('cloud');">Activar detección automática con IA</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function pickManualPest(pestName) {
+  const guide = COMMON_PESTS_GUIDE[pestName];
+  if (!guide) return;
+  pendingPestReport = {
+    name: pestName,
+    severity: guide.severity,
+    isolation: guide.isolation,
+    symptoms: guide.symptoms,
+    steps: guide.steps
+  };
+  document.getElementById('log-status').value = 'Requiere atención';
+  onLogStatusChange();
+  selectedDiagnosticReasons.add(`Plaga identificada: ${pestName}`);
+  document.getElementById('log-note').value = guide.steps[0];
+  renderManualPestPicker(pestName);
 }
 
 function onLogStatusChange() {
@@ -1719,24 +1989,31 @@ async function runPhotoAnalysis() {
   if (!p || !pendingPhotoDataUrl) return;
 
   if (!getGeminiKey()) {
-    slot.innerHTML = `
-      <div class="rx-callout rx-callout-blue" style="margin-bottom:10px;">
-        <div class="rx-callout-body">
-          <strong>Verificación automática de especie desactivada.</strong>
-          Para que la app detecte si subiste otra planta por error y te diga exactamente por qué necesita atención, agrega tu clave gratuita de Gemini en <strong>Nube e IA</strong>.
-          <div style="margin-top:6px;">
-            <button type="button" class="rx-btn rx-btn-surface rx-btn-sm" onclick="closeModal('detail-modal'); switchView('cloud');">Configurar IA gratis</button>
+    if (selectedPhotoTag === 'Plaga') {
+      renderManualPestPicker();
+    } else {
+      slot.innerHTML = `
+        <div class="rx-callout rx-callout-blue" style="margin-bottom:10px;">
+          <div class="rx-callout-body">
+            <strong>Verificación automática de especie desactivada.</strong>
+            Para que la app detecte si subiste otra planta por error y analice plagas automáticamente, agrega tu clave gratuita de Gemini en <strong>Nube e IA</strong>.
+            <div style="margin-top:6px;">
+              <button type="button" class="rx-btn rx-btn-surface rx-btn-sm" onclick="closeModal('detail-modal'); switchView('cloud');">Configurar IA gratis</button>
+            </div>
           </div>
         </div>
-      </div>
-    `;
+      `;
+    }
     return;
   }
 
-  slot.innerHTML = `<div class="ai-loading"><div class="spinner"></div><span>Verificando especie y analizando estado visual de <strong>${escapeHTML(p.name)}</strong>...</span></div>`;
+  const loadingMsg = selectedPhotoTag === 'Plaga'
+    ? `Analizando plaga en <strong>${escapeHTML(p.name)}</strong> y preparando recomendaciones específicas...`
+    : `Verificando especie y analizando estado visual de <strong>${escapeHTML(p.name)}</strong>...`;
+  slot.innerHTML = `<div class="ai-loading"><div class="spinner"></div><span>${loadingMsg}</span></div>`;
 
   try {
-    const res = await analyzePhotoWithAI(p, pendingPhotoDataUrl);
+    const res = await analyzePhotoWithAI(p, pendingPhotoDataUrl, selectedPhotoTag);
     pendingAIResult = res;
 
     if (res.matches_species === false || res.is_plant === false) {
@@ -1760,7 +2037,53 @@ async function runPhotoAnalysis() {
       return;
     }
 
-    // Species matched! Apply specific diagnosis automatically
+    // Specialized Pest Result Rendering
+    if (selectedPhotoTag === 'Plaga') {
+      const pestName = res.pest_name || 'Posible plaga / daño foliar';
+      const sev = res.pest_severity || 'Moderada';
+      const steps = Array.isArray(res.treatment_steps) ? res.treatment_steps : [];
+      pendingPestReport = {
+        name: pestName,
+        severity: sev,
+        isolation: Boolean(res.isolation_needed),
+        symptoms: res.pest_symptoms || '',
+        steps
+      };
+
+      const st = res.suggested_status || (sev === 'Severa' ? 'Urgente' : (res.pest_detected === false ? 'En observación' : 'Requiere atención'));
+      document.getElementById('log-status').value = st;
+      onLogStatusChange();
+
+      const reasons = Array.isArray(res.specific_reasons) && res.specific_reasons.length
+        ? res.specific_reasons
+        : [`Plaga detectada: ${pestName} (${sev})`];
+      selectedDiagnosticReasons = new Set(reasons);
+
+      if (res.recommended_action) {
+        document.getElementById('log-note').value = res.recommended_action;
+      }
+
+      const calloutTone = res.pest_detected === false ? 'rx-callout-jade' : (sev === 'Severa' ? 'rx-callout-red' : 'rx-callout-amber');
+      slot.innerHTML = `
+        <div class="rx-callout ${calloutTone}" style="margin-bottom:12px;">
+          <div class="rx-callout-body">
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <strong>Diagnóstico de plaga: ${escapeHTML(pestName)}</strong>
+              ${sev !== 'Ninguna' ? `<span class="rx-badge ${sev === 'Severa' ? 'rx-badge-red' : 'rx-badge-amber'}">Severidad: ${escapeHTML(sev)}</span>` : ''}
+              ${res.isolation_needed ? `<span class="rx-badge rx-badge-red">Aislar maceta</span>` : ''}
+            </div>
+            ${res.pest_symptoms ? `<div style="margin-top:4px; font-size:12.5px;">${escapeHTML(res.pest_symptoms)}</div>` : ''}
+            ${steps.length ? `
+              <div style="margin-top:6px; font-size:12.5px; font-weight:600;">Recomendaciones específicas para esta plaga:</div>
+              <ol class="pest-steps">${steps.map(s => `<li>${escapeHTML(s)}</li>`).join('')}</ol>
+            ` : ''}
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    // Standard Species Matched Result
     const st = res.suggested_status || 'Saludable';
     document.getElementById('log-status').value = st;
     onLogStatusChange();
@@ -1796,6 +2119,7 @@ async function runPhotoAnalysis() {
 function discardPendingPhoto() {
   pendingPhotoDataUrl = null;
   pendingAIResult = null;
+  pendingPestReport = null;
   document.getElementById('photo-preview-wrap').style.display = 'none';
   document.getElementById('photo-preview-img').src = '';
   document.getElementById('ai-feedback-slot').innerHTML = '';
@@ -1804,7 +2128,8 @@ function discardPendingPhoto() {
 
 function movePhotoToPlant(targetPlantId) {
   const photo = pendingPhotoDataUrl;
-  openPlantDetail(targetPlantId, photo);
+  const tag = selectedPhotoTag;
+  openPlantDetail(targetPlantId, photo, tag);
   showToast('Foto movida a la ficha correcta');
 }
 
@@ -1822,22 +2147,27 @@ async function addPlantLog() {
   const note = document.getElementById('log-note').value.trim();
   const reasons = Array.from(selectedDiagnosticReasons);
 
-  if ((status === 'Requiere atención' || status === 'Urgente') && !reasons.length && !note) {
+  if ((status === 'Requiere atención' || status === 'Urgente') && !reasons.length && !note && !pendingPestReport) {
     return showToast('Selecciona o escribe el motivo específico de por qué necesita atención');
   }
-  if (!pendingPhotoDataUrl && !note && !reasons.length) {
+  if (!pendingPhotoDataUrl && !note && !reasons.length && !pendingPestReport) {
     return showToast('Agrega al menos una foto o una observación');
   }
 
   p.status = status;
-  p.attentionReasons = (status === 'Saludable') ? [] : (reasons.length ? reasons : (note ? [note] : []));
+  p.attentionReasons = (status === 'Saludable')
+    ? []
+    : (reasons.length ? reasons : (pendingPestReport ? [`Plaga: ${pendingPestReport.name}`] : (note ? [note] : [])));
+
   p.logs = p.logs || [];
   p.logs.push({
     id: 'log_' + Date.now(),
     date,
+    photoTag: selectedPhotoTag,
     status,
     reasons,
     note,
+    pestReport: selectedPhotoTag === 'Plaga' ? pendingPestReport : null,
     photo: pendingPhotoDataUrl || null,
     aiVerified: Boolean(pendingAIResult && pendingAIResult.matches_species === true)
   });
@@ -1870,22 +2200,35 @@ async function quickRename(id) {
   showToast(p.nickname ? `Guardado como "${p.nickname}"` : 'Apodo eliminado');
 }
 
-/* ===================== BEFORE / AFTER COMPARATOR ===================== */
+/* ===================== BEFORE / AFTER COMPARATOR (SAME TAG ONLY) ===================== */
 let compareMode = 'slider';
 function openCompareModal(plantId) {
   const p = state.plants.find(x => x.id === plantId);
   if (!p) return;
-  const photos = (p.logs || []).filter(l => l.photo).sort((a, b) => a.date.localeCompare(b.date));
-  if (photos.length < 2) return showToast('Necesitas al menos 2 fotos para comparar');
-  window._cmpPhotos = photos;
+  const groups = getComparablePhotoGroups(p);
+  if (!groups.length) {
+    return showToast('Necesitas al menos 2 fotos con la MISMA etiqueta para comparar');
+  }
+  window._cmpGroups = groups;
+  window._cmpGroupIdx = 0;
   window._cmpA = 0;
-  window._cmpB = photos.length - 1;
+  window._cmpB = groups[0].photos.length - 1;
   renderCompareModal(getDisplayName(p));
   openModal('compare-modal');
 }
 
+function selectCompareGroup(idx, plantName) {
+  window._cmpGroupIdx = Number(idx);
+  const photos = window._cmpGroups[window._cmpGroupIdx].photos;
+  window._cmpA = 0;
+  window._cmpB = photos.length - 1;
+  renderCompareModal(plantName);
+}
+
 function renderCompareModal(plantName) {
-  const photos = window._cmpPhotos;
+  const groups = window._cmpGroups;
+  const activeGroup = groups[window._cmpGroupIdx];
+  const photos = activeGroup.photos;
   const a = photos[window._cmpA];
   const b = photos[window._cmpB];
   const diff = Math.abs(daysBetween(a.date, b.date));
@@ -1895,10 +2238,26 @@ function renderCompareModal(plantName) {
     <div class="rx-dialog-header">
       <div>
         <h2 class="rx-dialog-title">Antes y Después · ${escapeHTML(plantName)}</h2>
-        <div style="font-size:12px; color:var(--sage-10);">${diff} días de diferencia</div>
+        <div style="display:flex; align-items:center; gap:6px; margin-top:3px;">
+          <span class="rx-badge ${getPhotoTagBadgeClass(activeGroup.tag)}">Etiqueta: ${escapeHTML(activeGroup.tag)}</span>
+          <span style="font-size:12px; color:var(--sage-10);">${diff} días de diferencia</span>
+        </div>
       </div>
       <button class="rx-btn rx-btn-surface rx-btn-icon" onclick="closeModal('compare-modal')">✕</button>
     </div>
+
+    ${groups.length > 1 ? `
+      <div class="rx-field" style="margin-bottom:10px;">
+        <label class="rx-label">Grupo de fotos a comparar (misma etiqueta)</label>
+        <div class="reason-chip-group">
+          ${groups.map((g, i) => `
+            <button type="button" class="photo-tag-chip ${i === window._cmpGroupIdx ? (g.tag === 'Plaga' ? 'active-plaga' : 'active') : ''}" onclick="selectCompareGroup(${i}, '${escapeHTML(plantName)}')">
+              ${escapeHTML(g.tag)} (${g.photos.length})
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    ` : ''}
 
     <div class="rx-grid-2" style="margin-bottom:10px;">
       <div class="rx-field">
