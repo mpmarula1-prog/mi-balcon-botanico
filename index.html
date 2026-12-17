@@ -1371,8 +1371,8 @@ async function testAIConfig() {
   document.getElementById('ai-status').textContent = 'Probando conexión y detectando modelo disponible...';
   try {
     localStorage.setItem('balcon_gemini_key', k);
-    const modelName = await resolveGeminiModel(k);
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(k)}`, {
+    const { model: modelName, apiVer } = await resolveGeminiModel(k);
+    const res = await fetch(`https://generativelanguage.googleapis.com/${apiVer}/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(k)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ contents: [{ parts: [{ text: 'Responde solo OK' }] }] })
@@ -1387,42 +1387,52 @@ async function testAIConfig() {
     document.getElementById('ai-status').textContent = `Conexión exitosa con modelo: ${modelName}`;
     showToast(`IA lista (${modelName})`);
   } catch (e) {
-    document.getElementById('ai-status').textContent = 'No se pudo conectar. Verifica que la API Key sea válida en aistudio.google.com/apikey.';
+    document.getElementById('ai-status').textContent = `No se pudo conectar (${e.message}). Verifica tu clave en aistudio.google.com/apikey.`;
     showToast('Error verificando clave de IA');
   }
 }
 
-async function resolveGeminiModel(apiKey) {
-  const cached = (localStorage.getItem('balcon_gemini_model') || '').trim();
+async function resolveGeminiModel(apiKey, excludeModels = []) {
+  const deprecated = new Set(['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-flash-8b', ...excludeModels]);
+  let cached = (localStorage.getItem('balcon_gemini_model') || '').trim();
+  if (deprecated.has(cached)) {
+    localStorage.removeItem('balcon_gemini_model');
+    cached = '';
+  }
+
   const preferredOrder = [
-    'gemini-2.5-flash',
-    'gemini-2.0-flash',
-    'gemini-2.0-flash-lite',
-    'gemini-1.5-flash',
-    'gemini-1.5-flash-8b'
-  ];
+    'gemini-3.5-flash-lite',
+    'gemini-3.5-flash',
+    'gemini-3-flash',
+    'gemini-3.0-flash',
+    'gemini-3-flash-lite',
+    'gemini-2.5-flash-lite'
+  ].filter(m => !excludeModels.includes(m));
 
-  try {
-    const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
-    if (listRes.ok) {
-      const data = await listRes.json();
-      const available = (data.models || [])
-        .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
-        .map(m => (m.name || '').replace(/^models\//, ''));
+  for (const apiVer of ['v1beta', 'v1']) {
+    try {
+      const listRes = await fetch(`https://generativelanguage.googleapis.com/${apiVer}/models?key=${encodeURIComponent(apiKey)}`);
+      if (listRes.ok) {
+        const data = await listRes.json();
+        const available = (data.models || [])
+          .filter(m => !Array.isArray(m.supportedGenerationMethods) || m.supportedGenerationMethods.includes('generateContent'))
+          .map(m => (m.name || '').replace(/^models\//, ''))
+          .filter(name => !deprecated.has(name));
 
-      if (available.length) {
-        if (cached && available.includes(cached)) return cached;
-        for (const pref of preferredOrder) {
-          if (available.includes(pref)) return pref;
+        if (available.length) {
+          if (cached && available.includes(cached)) return { model: cached, apiVer };
+          for (const pref of preferredOrder) {
+            if (available.includes(pref)) return { model: pref, apiVer };
+          }
+          const flashModel = available.find(name => name.includes('flash') && !name.includes('image') && !name.includes('audio') && !name.includes('tts') && !name.includes('thinking'));
+          if (flashModel) return { model: flashModel, apiVer };
+          return { model: available[0], apiVer };
         }
-        const flashModel = available.find(name => name.includes('flash') && !name.includes('image') && !name.includes('audio') && !name.includes('tts'));
-        if (flashModel) return flashModel;
-        return available[0];
       }
-    }
-  } catch {}
+    } catch {}
+  }
 
-  return cached || 'gemini-2.5-flash';
+  return { model: preferredOrder[0] || 'gemini-3.5-flash-lite', apiVer: 'v1beta' };
 }
 
 async function analyzePhotoWithAI(plant, dataUrl, photoTag = 'Evolución general') {
@@ -1487,23 +1497,36 @@ Analiza la imagen y responde ÚNICAMENTE un objeto JSON válido con esta estruct
 }`;
   }
 
-  const modelName = await resolveGeminiModel(key);
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(key)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
+  let { model: modelName, apiVer } = await resolveGeminiModel(key);
+  const tryCall = async (mName, ver) => {
+    const bodyObj = {
       contents: [{
         parts: [
-          { text: prompt },
+          { text: prompt + '\nResponde únicamente JSON válido sin texto extra.' },
           { inlineData: { mimeType: 'image/jpeg', data: base64Data } }
         ]
       }],
       generationConfig: {
-        responseMimeType: 'application/json',
         temperature: 0.2
       }
-    })
-  });
+    };
+    if (ver === 'v1beta') {
+      bodyObj.generationConfig.responseMimeType = 'application/json';
+    }
+    return fetch(`https://generativelanguage.googleapis.com/${ver}/models/${encodeURIComponent(mName)}:generateContent?key=${encodeURIComponent(key)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(bodyObj)
+    });
+  };
+
+  let res = await tryCall(modelName, apiVer);
+  if (res.status === 404 && modelName !== 'gemini-3.5-flash-lite') {
+    localStorage.removeItem('balcon_gemini_model');
+    modelName = 'gemini-3.5-flash-lite';
+    apiVer = 'v1beta';
+    res = await tryCall(modelName, apiVer);
+  }
   if (!res.ok) {
     const errBody = await res.json().catch(() => ({}));
     const apiMsg = errBody?.error?.message ? `: ${errBody.error.message}` : '';
@@ -1513,7 +1536,8 @@ Analiza la imagen y responde ÚNICAMENTE un objeto JSON válido con esta estruct
   const json = await res.json();
   const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
   const cleaned = rawText.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
-  return JSON.parse(cleaned);
+  const match = cleaned.match(/\{[\s\S]*\}/);
+  return JSON.parse(match ? match[0] : cleaned);
 }
 
 function findMatchingPlantInInventory(detectedName = '', detectedSci = '', excludeId = '') {
@@ -2605,13 +2629,35 @@ async function runBatchReanalyze(includeAlreadyVerified = false) {
         if (renamedTo) renamedCount++;
       }
       await saveLocalState(false);
-    } catch {
-      errorCount++;
+    } catch (err) {
+      if (String(err.message || '').includes('429')) {
+        await new Promise(r => setTimeout(r, 3500));
+        try {
+          const retryRes = await analyzePhotoWithAI(plant, item.photo, item.photoTag);
+          if (retryRes.matches_species === false || retryRes.is_plant === false) {
+            mismatchCount++;
+            log.aiVerified = false;
+            log.reasons = [`Alerta de especie: la foto parece ser de "${retryRes.detected_name || 'otra planta'}" y no de "${plant.name}".`];
+            plant.status = 'Requiere atención';
+            plant.attentionReasons = log.reasons;
+          } else {
+            const renamedTo = applyAIResultToPlantAndLog(plant, log, retryRes, { allowNameRedefine: true });
+            if (renamedTo) renamedCount++;
+          }
+          await saveLocalState(false);
+        } catch (err2) {
+          errorCount++;
+          window._lastReanalyzeErr = err2.message;
+        }
+      } else {
+        errorCount++;
+        window._lastReanalyzeErr = err.message;
+      }
     }
 
     done++;
     // Small delay to stay gentle with free-tier rate limits
-    await new Promise(r => setTimeout(r, 450));
+    await new Promise(r => setTimeout(r, 1200));
   }
 
   if (getSupabaseConfig()) await pushToSupabase();
@@ -2625,7 +2671,7 @@ async function runBatchReanalyze(includeAlreadyVerified = false) {
         <ul style="margin:5px 0 0; padding-left:18px; font-size:12.5px;">
           <li>Nombres redefinidos automáticamente: <strong>${renamedCount}</strong></li>
           <li>Alertas de especie distinta en su ficha: <strong>${mismatchCount}</strong></li>
-          ${errorCount ? `<li>Fotos con error temporal: <strong>${errorCount}</strong></li>` : ''}
+          ${errorCount ? `<li>Fotos con error: <strong>${errorCount}</strong>${window._lastReanalyzeErr ? ` (${escapeHTML(window._lastReanalyzeErr)})` : ''}</li>` : ''}
         </ul>
       </div>
     </div>
