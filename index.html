@@ -1488,8 +1488,11 @@ Analiza la imagen y responde ÚNICAMENTE un objeto JSON válido con esta estruct
 {
   "is_plant": true o false,
   "matches_species": true o false (si la ficha está pendiente de identificar y hay una planta clara, devuelve true; si la ficha tiene especie definida y la foto muestra claramente OTRA planta diferente o un objeto no vegetal, devuelve false),
-  "detected_name": "Nombre común en español de lo que ves en la foto",
+  "detected_name": "Nombre común botánico correcto en español de la planta que ves (nunca uses nombres de maceta como 'Maceta morada')",
   "detected_scientific": "Nombre científico aproximado o vacío",
+  "should_rename_plant": true o false (pon true si el nombre oficial actual "${plant.name}" o el apodo "${plant.nickname || ''}" es incorrecto, describe la maceta como 'Maceta morada' o está pendiente de identificar),
+  "suggested_official_name": "Si should_rename_plant es true, el nombre común botánico correcto en español (ej. 'Kalanchoe', 'Ficus microcarpa', etc.); si no, cadena vacía.",
+  "clear_incorrect_nickname": true o false (pon true si el apodo actual "${plant.nickname || ''}" describe la maceta o es erróneo como 'Maceta morada'; si es un apodo válido o está vacío, pon false),
   "mismatch_explanation": "Si matches_species es false, explica brevemente en 1 frase por qué no corresponde a ${plant.name}. Si coincide, deja cadena vacía.",
   "suggested_status": "Saludable" | "En observación" | "Requiere atención" | "Urgente",
   "specific_reasons": ["Lista de 1 a 3 hallazgos visuales CONCRETOS y específicos observados en la foto. Si está saludable, describe signos positivos concretos como 'Follaje verde firme sin manchas'. Si requiere atención o es urgente, explica EXACTAMENTE por qué: ej. 'Hojas inferiores amarillentas', 'Puntas secas', 'Espigas florales debilitando la planta', 'Posible cochinilla blanca'."],
@@ -2466,13 +2469,15 @@ function applyAIResultToPlantAndLog(plant, log, aiRes, { allowNameRedefine = tru
     };
   }
 
-  // Redefine plant name if AI indicates current name is inaccurate / placeholder
+  // Redefine plant name if AI indicates current name or nickname is inaccurate / placeholder
   let renamedTo = null;
   const proposedName = (aiRes.suggested_official_name || aiRes.detected_name || '').trim();
+  const hasPotNickname = Boolean(plant.nickname && /maceta/i.test(plant.nickname));
   const isGenericOrWrongName =
     aiRes.should_rename_plant === true ||
+    hasPotNickname ||
     plant.status === 'Info pendiente' ||
-    /por identificar|por confirmar|maceta morada/i.test(`${plant.name} ${plant.sci || ''}`);
+    /por identificar|por confirmar|maceta morada/i.test(`${plant.name} ${plant.sci || ''} ${plant.nickname || ''}`);
 
   if (allowNameRedefine && aiRes.is_plant !== false && isGenericOrWrongName && proposedName) {
     if (proposedName.toLowerCase() !== (plant.name || '').toLowerCase()) {
@@ -2482,8 +2487,11 @@ function applyAIResultToPlantAndLog(plant, log, aiRes, { allowNameRedefine = tru
     if (aiRes.detected_scientific && aiRes.detected_scientific.trim()) {
       plant.sci = aiRes.detected_scientific.trim();
     }
-    if (aiRes.clear_incorrect_nickname && plant.nickname && /maceta/i.test(plant.nickname)) {
-      plant.nickname = '';
+    if (hasPotNickname || aiRes.clear_incorrect_nickname) {
+      if (plant.nickname) {
+        plant.nickname = '';
+        renamedTo = plant.name;
+      }
     }
     if (plant.status === 'Info pendiente') {
       plant.status = st;
