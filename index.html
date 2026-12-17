@@ -3,642 +3,950 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#1f4d36" />
+  <meta name="theme-color" content="#1f2d27" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Mi Balcón" />
   <title>Mi Balcón Botánico</title>
   <link id="dynamic-manifest" rel="manifest" />
   <link id="apple-icon" rel="apple-touch-icon" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
+    /* =====================================================================
+       RADIX THEMES DESIGN TOKENS (Sage + Jade + Amber + Red + Blue Scales)
+       ===================================================================== */
     :root {
-      --bg: #f4f7f2;
-      --surface: #ffffff;
-      --surface-alt: #edf3ea;
-      --primary: #1f4d36;
-      --primary-light: #2e6f4e;
-      --accent: #d97706;
-      --danger: #dc2626;
-      --danger-bg: #fef2f2;
-      --warn: #b45309;
-      --warn-bg: #fffbeb;
-      --ok: #15803d;
-      --ok-bg: #f0fdf4;
-      --info: #1d4ed8;
-      --info-bg: #eff6ff;
-      --text: #1c241e;
-      --muted: #5c6b60;
-      --border: #dce5da;
-      --radius: 16px;
-      --shadow: 0 4px 16px rgba(20, 45, 30, 0.07);
+      /* Sage (Neutral gray with botanical undertone) */
+      --sage-1: #fbfdfc;
+      --sage-2: #f7f9f8;
+      --sage-3: #eef1f0;
+      --sage-4: #e6e9e8;
+      --sage-5: #dfe2e0;
+      --sage-6: #d7dad9;
+      --sage-7: #cbcfcd;
+      --sage-8: #b8bcba;
+      --sage-9: #868e8b;
+      --sage-10: #7c8481;
+      --sage-11: #5f6563;
+      --sage-12: #1a211e;
+
+      /* Jade (Primary Radix accent) */
+      --jade-1: #fbfefd;
+      --jade-2: #f4fbf7;
+      --jade-3: #e6f7ed;
+      --jade-4: #d6f1e3;
+      --jade-5: #c3e9d7;
+      --jade-6: #acdec8;
+      --jade-7: #8bceb6;
+      --jade-8: #56ba9f;
+      --jade-9: #29a383;
+      --jade-10: #26997b;
+      --jade-11: #208368;
+      --jade-12: #1d3b31;
+
+      /* Amber (Warning / Attention) */
+      --amber-2: #fefbe9;
+      --amber-3: #fff7c2;
+      --amber-6: #f3d673;
+      --amber-9: #ffc53d;
+      --amber-11: #ab6400;
+      --amber-12: #4f3422;
+
+      /* Red (Danger / Species Mismatch / Urgent) */
+      --red-2: #fff7f7;
+      --red-3: #feebec;
+      --red-6: #f4a9aa;
+      --red-9: #e5484d;
+      --red-11: #ce2c31;
+      --red-12: #641723;
+
+      /* Blue (Info / Pending) */
+      --blue-2: #f4faff;
+      --blue-3: #e6f4fe;
+      --blue-6: #acd8fc;
+      --blue-11: #0d74ce;
+      --blue-12: #113264;
+
+      --radius-1: 4px;
+      --radius-2: 6px;
+      --radius-3: 8px;
+      --radius-4: 12px;
+      --radius-5: 16px;
+      --radius-full: 9999px;
+
+      --shadow-1: 0 1px 2px rgba(26, 33, 30, 0.04);
+      --shadow-2: 0 2px 8px rgba(26, 33, 30, 0.06), 0 1px 2px rgba(26, 33, 30, 0.04);
+      --shadow-dialog: 0 16px 40px -8px rgba(26, 33, 30, 0.18), 0 4px 12px rgba(26, 33, 30, 0.08);
+      --focus-ring: 0 0 0 2px var(--sage-1), 0 0 0 4px var(--jade-8);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding-bottom: calc(84px + var(--safe-bottom));
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--sage-2);
+      color: var(--sage-12);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      padding-bottom: calc(80px + var(--safe-bottom));
       min-height: 100vh;
     }
 
-    /* Header */
-    header {
-      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
-      color: #fff;
-      padding: calc(16px + env(safe-area-inset-top, 0px)) 16px 18px;
+    /* ================= TOP BAR (Radix Surface) ================= */
+    .rx-header {
       position: sticky;
       top: 0;
       z-index: 40;
-      box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+      background: rgba(251, 253, 252, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--sage-6);
+      padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
     }
-    .header-inner {
+    .rx-header-inner {
       max-width: 1120px;
       margin: 0 auto;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      flex-wrap: wrap;
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .brand-icon {
-      width: 40px; height: 40px; border-radius: 12px;
-      background: rgba(255,255,255,0.18);
-      display: grid; place-items: center; font-size: 22px;
+    .rx-brand { display: flex; align-items: center; gap: 10px; }
+    .rx-logo {
+      width: 34px; height: 34px;
+      border-radius: var(--radius-3);
+      background: var(--jade-3);
+      border: 1px solid var(--jade-6);
+      color: var(--jade-11);
+      display: grid; place-items: center;
     }
-    .brand h1 { margin: 0; font-size: 1.2rem; line-height: 1.2; }
-    .brand small { opacity: 0.85; font-size: 0.78rem; display: block; }
-
-    .desktop-nav { display: none; gap: 8px; }
-    .nav-pill {
-      background: rgba(255,255,255,0.14);
-      border: 1px solid rgba(255,255,255,0.22);
-      color: #fff;
-      padding: 8px 14px;
-      border-radius: 999px;
-      font-size: 0.86rem;
+    .rx-brand h1 {
+      margin: 0;
+      font-size: 15px;
       font-weight: 600;
-      cursor: pointer;
-      display: inline-flex; align-items: center; gap: 6px;
-      transition: background 0.15s;
+      letter-spacing: -0.015em;
+      color: var(--sage-12);
+      line-height: 1.2;
     }
-    .nav-pill.active, .nav-pill:hover { background: #fff; color: var(--primary); }
-
-    .sync-dot {
-      width: 8px; height: 8px; border-radius: 50%; display: inline-block;
-      background: #9ca3af;
-    }
-    .sync-dot.online { background: #4ade80; box-shadow: 0 0 6px #4ade80; }
-
-    /* Main container */
-    main { max-width: 1120px; margin: 0 auto; padding: 14px 14px 28px; }
-
-    /* Weather strip */
-    .weather-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 12px 14px;
-      margin-bottom: 14px;
-      box-shadow: var(--shadow);
+    .rx-brand-sub {
+      font-size: 12px;
+      color: var(--sage-11);
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
-      justify-content: space-between;
-      gap: 10px;
+      gap: 6px;
+      margin-top: 1px;
     }
-    .weather-main { display: flex; align-items: center; gap: 12px; }
-    .weather-temp { font-size: 1.5rem; font-weight: 800; color: var(--primary); }
-    .weather-meta { font-size: 0.82rem; color: var(--muted); line-height: 1.35; }
-    .weather-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-    .weather-advice {
-      width: 100%;
-      padding: 8px 10px;
-      border-radius: 10px;
-      font-size: 0.82rem;
-      background: var(--surface-alt);
-      color: var(--primary);
+    .status-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--sage-8); display: inline-block;
+    }
+    .status-dot.online { background: var(--jade-9); }
+
+    /* Segmented Control (Desktop Nav) */
+    .rx-segmented {
+      display: none;
+      background: var(--sage-3);
+      padding: 3px;
+      border-radius: var(--radius-3);
+      border: 1px solid var(--sage-5);
+      gap: 2px;
+    }
+    .rx-seg-item {
+      border: none;
+      background: transparent;
+      color: var(--sage-11);
+      font-family: inherit;
+      font-size: 13px;
       font-weight: 500;
+      padding: 6px 12px;
+      border-radius: var(--radius-2);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
     }
-    .weather-advice.rain { background: var(--info-bg); color: var(--info); }
-    .weather-advice.hot { background: var(--warn-bg); color: var(--warn); }
+    .rx-seg-item:hover { color: var(--sage-12); }
+    .rx-seg-item.active {
+      background: var(--sage-1);
+      color: var(--sage-12);
+      box-shadow: var(--shadow-1);
+    }
 
-    /* Alert banner */
-    .alert-banner {
-      background: var(--warn-bg);
-      border: 1px solid #fcd34d;
-      color: #92400e;
-      border-radius: var(--radius);
+    /* ================= CONTAINER ================= */
+    .rx-container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    /* ================= RADIX PRIMITIVES ================= */
+    .rx-card {
+      background: var(--sage-1);
+      border: 1px solid var(--sage-6);
+      border-radius: var(--radius-4);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-1);
+    }
+
+    .rx-btn {
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: var(--radius-3);
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+    .rx-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+    .rx-btn-solid { background: var(--jade-9); color: #fff; }
+    .rx-btn-solid:hover { background: var(--jade-10); }
+    .rx-btn-soft { background: var(--jade-3); color: var(--jade-11); }
+    .rx-btn-soft:hover { background: var(--jade-4); }
+    .rx-btn-surface { background: var(--sage-1); color: var(--sage-12); border-color: var(--sage-6); }
+    .rx-btn-surface:hover { background: var(--sage-3); border-color: var(--sage-7); }
+    .rx-btn-amber { background: var(--amber-3); color: var(--amber-11); border-color: var(--amber-6); }
+    .rx-btn-amber:hover { background: #ffee9c; }
+    .rx-btn-red { background: var(--red-3); color: var(--red-11); border-color: var(--red-6); }
+    .rx-btn-red:hover { background: #fdd8d8; }
+    .rx-btn-red-solid { background: var(--red-9); color: #fff; }
+    .rx-btn-red-solid:hover { background: var(--red-11); }
+    .rx-btn-sm { height: 28px; padding: 0 10px; font-size: 12px; border-radius: var(--radius-2); }
+    .rx-btn-icon { width: 32px; height: 32px; padding: 0; border-radius: var(--radius-2); }
+
+    .rx-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1;
+      padding: 4px 8px;
+      border-radius: var(--radius-2);
+      white-space: nowrap;
+    }
+    .rx-badge-sage { background: var(--sage-3); color: var(--sage-11); }
+    .rx-badge-jade { background: var(--jade-3); color: var(--jade-11); }
+    .rx-badge-amber { background: var(--amber-3); color: var(--amber-11); }
+    .rx-badge-red { background: var(--red-3); color: var(--red-11); }
+    .rx-badge-blue { background: var(--blue-3); color: var(--blue-11); }
+
+    .rx-callout {
+      border-radius: var(--radius-3);
       padding: 12px 14px;
-      margin-bottom: 14px;
+      font-size: 13px;
       display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      border: 1px solid transparent;
+    }
+    .rx-callout-sage { background: var(--sage-3); border-color: var(--sage-6); color: var(--sage-12); }
+    .rx-callout-jade { background: var(--jade-2); border-color: var(--jade-6); color: var(--jade-12); }
+    .rx-callout-amber { background: var(--amber-2); border-color: var(--amber-6); color: var(--amber-12); }
+    .rx-callout-red { background: var(--red-2); border-color: var(--red-6); color: var(--red-12); }
+    .rx-callout-blue { background: var(--blue-2); border-color: var(--blue-6); color: var(--blue-12); }
+    .rx-callout-icon { flex-shrink: 0; margin-top: 1px; }
+    .rx-callout-body { flex: 1; min-width: 0; }
+
+    /* ================= WEATHER BAR ================= */
+    .weather-strip {
+      display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      flex-wrap: wrap;
-      font-size: 0.88rem;
+      margin-bottom: 14px;
     }
+    .weather-left { display: flex; align-items: center; gap: 12px; }
+    .weather-temp {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      color: var(--sage-12);
+    }
+    .weather-meta { font-size: 12.5px; color: var(--sage-11); line-height: 1.35; }
+    .weather-meta strong { color: var(--sage-12); font-weight: 600; }
+    .weather-note {
+      width: 100%;
+      font-size: 12.5px;
+      padding: 8px 10px;
+      border-radius: var(--radius-2);
+      background: var(--sage-2);
+      border: 1px solid var(--sage-5);
+      color: var(--sage-11);
+    }
+    .weather-note.rain { background: var(--blue-2); border-color: var(--blue-6); color: var(--blue-11); }
+    .weather-note.hot { background: var(--amber-2); border-color: var(--amber-6); color: var(--amber-11); }
 
-    /* Stats */
-    .stats-grid {
+    /* ================= KPI STATS ================= */
+    .kpi-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 8px;
       margin-bottom: 14px;
     }
-    .stat-box {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 10px 8px;
-      text-align: center;
+    .kpi-card {
+      background: var(--sage-1);
+      border: 1px solid var(--sage-6);
+      border-radius: var(--radius-3);
+      padding: 10px 12px;
       cursor: pointer;
+      transition: border-color 0.15s;
     }
-    .stat-num { font-size: 1.25rem; font-weight: 800; color: var(--primary); }
-    .stat-label { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+    .kpi-card:hover { border-color: var(--sage-8); }
+    .kpi-label { font-size: 11px; font-weight: 500; color: var(--sage-11); }
+    .kpi-value {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
 
-    /* Search & filters */
-    .controls { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
-    .search-input {
-      width: 100%;
-      padding: 11px 14px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      font-size: 0.95rem;
-      outline: none;
+    /* ================= SEARCH & FILTERS ================= */
+    .toolbar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+    .rx-input-wrap { position: relative; }
+    .rx-input-wrap svg {
+      position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+      color: var(--sage-9); pointer-events: none;
     }
-    .search-input:focus { border-color: var(--primary); }
-    .filter-row {
+    .rx-input, .rx-select, .rx-textarea {
+      width: 100%;
+      font-family: inherit;
+      font-size: 13.5px;
+      color: var(--sage-12);
+      background: var(--sage-1);
+      border: 1px solid var(--sage-7);
+      border-radius: var(--radius-3);
+      padding: 8px 12px;
+      outline: none;
+      transition: border-color 0.12s, box-shadow 0.12s;
+    }
+    .rx-input-search { padding-left: 34px; height: 38px; }
+    .rx-input:focus, .rx-select:focus, .rx-textarea:focus {
+      border-color: var(--jade-8);
+      box-shadow: 0 0 0 3px var(--jade-3);
+    }
+    .rx-textarea { min-height: 74px; resize: vertical; line-height: 1.45; }
+
+    .filter-scroll {
       display: flex;
       gap: 6px;
       overflow-x: auto;
-      padding-bottom: 4px;
+      padding-bottom: 2px;
       scrollbar-width: none;
     }
-    .filter-row::-webkit-scrollbar { display: none; }
-    .chip {
-      white-space: nowrap;
-      padding: 7px 12px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      font-size: 0.8rem;
-      font-weight: 600;
+    .filter-scroll::-webkit-scrollbar { display: none; }
+    .rx-chip {
+      height: 30px;
+      padding: 0 11px;
+      border-radius: var(--radius-full);
+      border: 1px solid var(--sage-6);
+      background: var(--sage-1);
+      color: var(--sage-11);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
       cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.12s;
     }
-    .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .rx-chip:hover { border-color: var(--sage-8); color: var(--sage-12); }
+    .rx-chip.active { background: var(--sage-12); color: #fff; border-color: var(--sage-12); }
 
-    /* Plant grid */
+    /* ================= PLANT CARDS GRID ================= */
     .plant-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
       gap: 12px;
     }
     .plant-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
+      background: var(--sage-1);
+      border: 1px solid var(--sage-6);
+      border-radius: var(--radius-4);
       overflow: hidden;
-      box-shadow: var(--shadow);
       cursor: pointer;
       display: flex;
       flex-direction: column;
-      transition: transform 0.12s;
+      transition: border-color 0.15s, box-shadow 0.15s, transform 0.1s;
     }
-    .plant-card:active { transform: scale(0.99); }
-    .card-cover {
-      height: 155px;
-      background: linear-gradient(135deg, #e5efe2, #d4e6d0);
+    .plant-card:hover { border-color: var(--sage-8); box-shadow: var(--shadow-2); }
+    .plant-card:active { transform: scale(0.995); }
+
+    .plant-cover {
+      height: 158px;
+      background: var(--sage-3);
       position: relative;
       display: grid;
       place-items: center;
       overflow: hidden;
+      border-bottom: 1px solid var(--sage-5);
     }
-    .card-cover img { width: 100%; height: 100%; object-fit: cover; }
-    .cover-placeholder { text-align: center; color: var(--primary); opacity: 0.7; font-size: 2.2rem; }
-    .cover-placeholder span { display: block; font-size: 0.72rem; margin-top: 4px; font-weight: 600; }
+    .plant-cover img { width: 100%; height: 100%; object-fit: cover; }
+    .cover-empty {
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      color: var(--sage-9); font-size: 12px; font-weight: 500;
+    }
+    .cover-tl { position: absolute; top: 8px; left: 8px; }
+    .cover-tr { position: absolute; top: 8px; right: 8px; }
 
-    .badge-top-left {
-      position: absolute; top: 8px; left: 8px;
-      padding: 4px 8px; border-radius: 999px;
-      font-size: 0.7rem; font-weight: 700;
-      background: rgba(255,255,255,0.92); color: var(--text);
-      backdrop-filter: blur(4px);
+    .plant-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .plant-title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; color: var(--sage-12); }
+    .plant-official { font-size: 12px; font-weight: 500; color: var(--jade-11); margin-top: -3px; }
+    .plant-sci { font-size: 12px; font-style: italic; color: var(--sage-10); margin-top: -2px; }
+    .plant-meta-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+    .plant-reason-pill {
+      margin-top: 4px;
+      padding: 6px 8px;
+      border-radius: var(--radius-2);
+      font-size: 12px;
+      line-height: 1.35;
+      background: var(--amber-2);
+      border: 1px solid var(--amber-6);
+      color: var(--amber-12);
     }
-    .badge-top-right {
-      position: absolute; top: 8px; right: 8px;
-      padding: 4px 8px; border-radius: 999px;
-      font-size: 0.7rem; font-weight: 700;
+    .plant-reason-pill.urgent {
+      background: var(--red-2);
+      border-color: var(--red-6);
+      color: var(--red-12);
     }
-    .photo-ok { background: var(--ok-bg); color: var(--ok); }
-    .photo-warn { background: var(--danger-bg); color: var(--danger); }
-    .photo-none { background: var(--warn-bg); color: var(--warn); }
-
-    .card-body { padding: 12px; display: flex; flex-direction: column; gap: 5px; flex: 1; }
-    .card-title { font-weight: 800; font-size: 1.02rem; margin: 0; color: var(--text); }
-    .card-official { font-size: 0.8rem; color: var(--primary); font-weight: 600; }
-    .card-sci { font-style: italic; font-size: 0.76rem; color: var(--muted); }
-    .card-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 3px; }
-    .tag {
-      font-size: 0.72rem; padding: 3px 8px; border-radius: 8px;
-      background: var(--surface-alt); color: var(--primary); font-weight: 600;
-    }
-    .tag.urgente { background: var(--danger-bg); color: var(--danger); }
-    .tag.pendiente { background: var(--info-bg); color: var(--info); }
-    .tag.atencion { background: var(--warn-bg); color: var(--warn); }
-    .card-note {
-      font-size: 0.8rem; color: var(--muted);
-      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-      margin-top: 2px;
+    .plant-note-preview {
+      font-size: 12.5px;
+      color: var(--sage-11);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
     }
 
-    /* Buttons */
-    .btn {
-      border: none; border-radius: 10px; padding: 9px 13px;
-      font-size: 0.84rem; font-weight: 600; cursor: pointer;
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    }
-    .btn-primary { background: var(--primary); color: #fff; }
-    .btn-secondary { background: var(--surface-alt); color: var(--primary); border: 1px solid var(--border); }
-    .btn-warn { background: var(--warn-bg); color: var(--warn); border: 1px solid #fcd34d; }
-    .btn-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid #fecaca; }
-    .btn-sm { padding: 6px 10px; font-size: 0.78rem; }
-
-    /* Alerts view */
-    .section-title { font-size: 1.05rem; font-weight: 800; margin: 14px 0 8px; color: var(--primary); }
-    .agenda-list { display: flex; flex-direction: column; gap: 10px; }
-    .agenda-item {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px;
+    /* ================= ALERTS LIST ================= */
+    .section-heading {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--sage-11);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin: 18px 0 8px;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
+      gap: 6px;
     }
-    .agenda-thumb {
-      width: 48px; height: 48px; border-radius: 10px; object-fit: cover;
-      background: var(--surface-alt); display: grid; place-items: center;
-      font-size: 1.3rem; flex-shrink: 0;
+    .alert-list { display: flex; flex-direction: column; gap: 8px; }
+    .alert-row {
+      background: var(--sage-1);
+      border: 1px solid var(--sage-6);
+      border-radius: var(--radius-3);
+      padding: 12px;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
     }
-    .agenda-info { flex: 1; min-width: 170px; }
-    .agenda-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-
-    /* Bottom Nav (Mobile) */
-    .bottom-nav {
-      position: fixed;
-      bottom: 0; left: 0; right: 0;
-      background: var(--surface);
-      border-top: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      padding: 6px 4px calc(8px + var(--safe-bottom));
-      z-index: 50;
-      box-shadow: 0 -2px 12px rgba(0,0,0,0.06);
-    }
-    .bnav-btn {
-      background: none; border: none; color: var(--muted);
-      display: flex; flex-direction: column; align-items: center; gap: 2px;
-      font-size: 0.7rem; font-weight: 600; cursor: pointer; position: relative;
-      padding: 4px 0;
-    }
-    .bnav-btn .ico { font-size: 1.25rem; }
-    .bnav-btn.active { color: var(--primary); }
-    .bnav-badge {
-      position: absolute; top: 0; right: calc(50% - 22px);
-      background: var(--danger); color: #fff; font-size: 0.65rem;
-      padding: 1px 5px; border-radius: 999px; font-weight: 700;
-    }
-
-    /* Modals */
-    .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(15, 25, 18, 0.55);
-      z-index: 100; display: none; align-items: flex-end; justify-content: center;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal {
-      background: var(--surface);
-      width: 100%; max-width: 680px;
-      max-height: 92vh;
-      border-radius: 20px 20px 0 0;
-      overflow-y: auto;
-      padding: 18px 16px calc(24px + var(--safe-bottom));
-      animation: slideUp 0.18s ease-out;
-    }
-    @keyframes slideUp { from { transform: translateY(30px); opacity: 0.7; } to { transform: none; opacity: 1; } }
-    .modal-header {
-      display: flex; align-items: flex-start; justify-content: space-between;
-      gap: 10px; margin-bottom: 12px; position: sticky; top: -18px;
-      background: var(--surface); padding: 10px 0 8px; z-index: 5;
-      border-bottom: 1px solid var(--border);
-    }
-    .close-btn {
-      background: var(--surface-alt); border: none; width: 34px; height: 34px;
-      border-radius: 50%; font-size: 1.1rem; cursor: pointer; color: var(--text);
+    .alert-thumb {
+      width: 48px; height: 48px;
+      border-radius: var(--radius-2);
+      object-fit: cover;
+      background: var(--sage-3);
+      border: 1px solid var(--sage-5);
+      display: grid; place-items: center;
+      color: var(--sage-9);
       flex-shrink: 0;
     }
-
-    .form-group { margin-bottom: 12px; }
-    .form-group label { display: block; font-size: 0.8rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
-    .form-control {
-      width: 100%; padding: 10px 12px; border-radius: 10px;
-      border: 1px solid var(--border); font-size: 0.92rem; font-family: inherit;
-      background: #fff;
+    .alert-info { flex: 1; min-width: 0; }
+    .alert-reasons-list {
+      margin: 5px 0 0;
+      padding-left: 16px;
+      font-size: 12.5px;
+      color: var(--sage-11);
     }
-    textarea.form-control { min-height: 72px; resize: vertical; }
-    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
-    .photo-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
-    .tag-picker { display: flex; flex-wrap: wrap; gap: 6px; }
-    .tag-opt {
-      padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border);
-      background: var(--surface); font-size: 0.76rem; cursor: pointer;
+    /* ================= BOTTOM NAV (Mobile) ================= */
+    .rx-bottom-nav {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(251, 253, 252, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--sage-6);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 6px 6px calc(8px + var(--safe-bottom));
+      z-index: 50;
     }
-    .tag-opt.selected { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .bnav-item {
+      border: none;
+      background: none;
+      color: var(--sage-10);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 500;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 4px 0;
+      cursor: pointer;
+      position: relative;
+    }
+    .bnav-item.active { color: var(--jade-11); font-weight: 600; }
+    .bnav-count {
+      position: absolute;
+      top: 0;
+      right: calc(50% - 20px);
+      background: var(--red-9);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      border-radius: var(--radius-full);
+      display: grid;
+      place-items: center;
+    }
+
+    /* ================= RADIX DIALOG (MODAL) ================= */
+    .rx-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(26, 33, 30, 0.48);
+      backdrop-filter: blur(3px);
+      z-index: 100;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .rx-overlay.open { display: flex; }
+    .rx-dialog {
+      background: var(--sage-1);
+      width: 100%;
+      max-width: 660px;
+      max-height: 92vh;
+      border-radius: var(--radius-5) var(--radius-5) 0 0;
+      border: 1px solid var(--sage-6);
+      box-shadow: var(--shadow-dialog);
+      overflow-y: auto;
+      padding: 0 18px calc(24px + var(--safe-bottom));
+      animation: rxSlideUp 0.16s ease-out;
+    }
+    @keyframes rxSlideUp {
+      from { transform: translateY(20px); opacity: 0.6; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .rx-dialog-header {
+      position: sticky;
+      top: 0;
+      background: rgba(251, 253, 252, 0.95);
+      backdrop-filter: blur(8px);
+      padding: 16px 0 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--sage-5);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 5;
+    }
+    .rx-dialog-title { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.015em; }
+
+    /* Forms inside dialogs */
+    .rx-field { margin-bottom: 12px; }
+    .rx-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--sage-11);
+      margin-bottom: 5px;
+    }
+    .rx-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .reason-chip-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .reason-chip {
+      font-family: inherit;
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: var(--radius-2);
+      border: 1px solid var(--sage-6);
+      background: var(--sage-1);
+      color: var(--sage-11);
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .reason-chip:hover { border-color: var(--sage-8); }
+    .reason-chip.selected {
+      background: var(--amber-3);
+      border-color: var(--amber-6);
+      color: var(--amber-12);
+      font-weight: 600;
+    }
+    .reason-chip.selected-jade {
+      background: var(--jade-3);
+      border-color: var(--jade-7);
+      color: var(--jade-12);
+      font-weight: 600;
+    }
+
+    /* AI Analysis Box */
+    .ai-loading {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px;
+      border-radius: var(--radius-3);
+      background: var(--sage-3);
+      font-size: 13px;
+      color: var(--sage-12);
+      margin: 10px 0;
+    }
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid var(--sage-7);
+      border-top-color: var(--jade-9);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
     /* Timeline */
-    .timeline { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
-    .log-entry {
-      border: 1px solid var(--border);
-      border-radius: 14px;
+    .timeline { display: flex; flex-direction: column; gap: 10px; }
+    .log-card {
+      border: 1px solid var(--sage-6);
+      border-radius: var(--radius-3);
       padding: 12px;
-      background: #fafcfa;
+      background: var(--sage-2);
     }
-    .log-entry img {
-      width: 100%; max-height: 280px; object-fit: cover;
-      border-radius: 10px; margin-top: 8px; cursor: pointer;
+    .log-card img {
+      width: 100%;
+      max-height: 280px;
+      object-fit: cover;
+      border-radius: var(--radius-2);
+      margin-top: 8px;
+      border: 1px solid var(--sage-5);
     }
 
     /* Before / After Comparator */
     .compare-slider-wrap {
       position: relative; width: 100%; aspect-ratio: 4/3;
-      border-radius: 14px; overflow: hidden; background: #111;
-      user-select: none; touch-action: none;
+      border-radius: var(--radius-3); overflow: hidden; background: #111;
+      user-select: none; touch-action: none; border: 1px solid var(--sage-6);
     }
-    .compare-slider-wrap img {
-      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-    }
-    .compare-after-clip {
-      position: absolute; inset: 0; overflow: hidden;
-    }
+    .compare-slider-wrap img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .compare-after-clip { position: absolute; inset: 0; overflow: hidden; }
     .compare-divider {
-      position: absolute; top: 0; bottom: 0; width: 3px; background: #fff;
+      position: absolute; top: 0; bottom: 0; width: 2px; background: #fff;
       box-shadow: 0 0 8px rgba(0,0,0,0.6); pointer-events: none;
     }
     .compare-handle {
       position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-      width: 34px; height: 34px; border-radius: 50%; background: #fff; color: var(--primary);
-      display: grid; place-items: center; font-weight: 900; box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+      width: 32px; height: 32px; border-radius: 50%; background: #fff; color: var(--sage-12);
+      display: grid; place-items: center; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,0.35);
     }
-    .compare-side { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .compare-side img { width: 100%; aspect-ratio: 3/4; object-fit: cover; border-radius: 10px; }
+    .compare-side { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .compare-side img { width: 100%; aspect-ratio: 3/4; object-fit: cover; border-radius: var(--radius-3); border: 1px solid var(--sage-6); }
 
-    /* Cloud & Backup card */
-    .panel-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
-      margin-bottom: 14px;
-      box-shadow: var(--shadow);
+    /* Toast */
+    .rx-toast {
+      position: fixed;
+      bottom: calc(84px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%) translateY(8px);
+      background: var(--sage-12);
+      color: #fff;
+      padding: 9px 15px;
+      border-radius: var(--radius-3);
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: var(--shadow-dialog);
+      z-index: 200;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s, transform 0.18s;
+      max-width: 90vw;
+      text-align: center;
     }
-    .toast {
-      position: fixed; bottom: calc(88px + var(--safe-bottom)); left: 50%;
-      transform: translateX(-50%);
-      background: #1c241e; color: #fff;
-      padding: 10px 16px; border-radius: 999px;
-      font-size: 0.84rem; font-weight: 600;
-      z-index: 200; opacity: 0; pointer-events: none;
-      transition: opacity 0.2s;
-      max-width: 90vw; text-align: center;
-    }
-    .toast.show { opacity: 1; }
+    .rx-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
     .view { display: none; }
     .view.active { display: block; }
+    .divider { height: 1px; background: var(--sage-5); margin: 14px 0; }
 
     @media (min-width: 768px) {
-      body { padding-bottom: 32px; }
-      .desktop-nav { display: flex; }
-      .bottom-nav { display: none; }
-      .modal-backdrop { align-items: center; padding: 20px; }
-      .modal { border-radius: 20px; max-height: 88vh; }
-      .toast { bottom: 24px; }
+      body { padding-bottom: 36px; }
+      .rx-segmented { display: inline-flex; }
+      .rx-bottom-nav { display: none; }
+      .rx-overlay { align-items: center; padding: 20px; }
+      .rx-dialog { border-radius: var(--radius-4); max-height: 88vh; }
+      .rx-toast { bottom: 24px; }
     }
   </style>
 </head>
 <body>
 
-<header>
-  <div class="header-inner">
-    <div class="brand">
-      <div class="brand-icon">🌿</div>
+<header class="rx-header">
+  <div class="rx-header-inner">
+    <div class="rx-brand">
+      <div class="rx-logo" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+      </div>
       <div>
         <h1>Mi Balcón Botánico</h1>
-        <small id="header-sub">29 plantas · <span class="sync-dot" id="sync-dot"></span> <span id="sync-label">Solo local</span></small>
+        <div class="rx-brand-sub" id="header-sub">
+          <span>29 plantas</span> · <span class="status-dot" id="sync-dot"></span><span id="sync-label">Local</span>
+        </div>
       </div>
     </div>
-    <nav class="desktop-nav">
-      <button class="nav-pill active" data-view="plants" onclick="switchView('plants')">🌿 Plantas</button>
-      <button class="nav-pill" data-view="alerts" onclick="switchView('alerts')">🔔 Alertas</button>
-      <button class="nav-pill" onclick="openNewPlantModal()">➕ Nueva</button>
-      <button class="nav-pill" data-view="cloud" onclick="switchView('cloud')">☁️ Nube y Respaldo</button>
+
+    <nav class="rx-segmented" aria-label="Navegación principal">
+      <button class="rx-seg-item active" data-view="plants" onclick="switchView('plants')">Plantas</button>
+      <button class="rx-seg-item" data-view="alerts" onclick="switchView('alerts')">Alertas <span class="rx-badge rx-badge-red" id="desk-alert-count" style="display:none;">0</span></button>
+      <button class="rx-seg-item" onclick="openNewPlantModal()">+ Nueva</button>
+      <button class="rx-seg-item" data-view="cloud" onclick="switchView('cloud')">Nube e IA</button>
     </nav>
   </div>
 </header>
 
-<main>
-  <!-- Weather Strip (solo referencia visual, sin registro diario) -->
-  <section class="weather-card" id="weather-card">
-    <div class="weather-main">
+<main class="rx-container">
+  <!-- Weather Reference Strip -->
+  <section class="rx-card weather-strip" id="weather-card">
+    <div class="weather-left">
       <div class="weather-temp" id="w-temp">--°</div>
       <div class="weather-meta">
         <strong id="w-city">Medellín</strong> · <span id="w-desc">Cargando clima...</span><br />
-        💧 Humedad: <span id="w-hum">--%</span> · 🌧️ Lluvia hoy: <span id="w-rain">-- mm</span>
+        Humedad <strong id="w-hum">--%</strong> · Lluvia hoy <strong id="w-rain">-- mm</strong>
       </div>
     </div>
-    <div class="weather-actions">
-      <button class="btn btn-secondary btn-sm" onclick="useMyLocation()">📍 Mi ubicación</button>
-      <button class="btn btn-secondary btn-sm" onclick="changeCityPrompt()">🏙️ Ciudad</button>
+    <div style="display:flex; gap:6px;">
+      <button class="rx-btn rx-btn-surface rx-btn-sm" onclick="useMyLocation()">Mi ubicación</button>
+      <button class="rx-btn rx-btn-surface rx-btn-sm" onclick="changeCityPrompt()">Ciudad</button>
     </div>
-    <div class="weather-advice" id="w-advice">Consultando condiciones del balcón...</div>
+    <div class="weather-note" id="w-advice">Consultando condiciones actuales del balcón...</div>
   </section>
 
   <!-- VIEW 1: PLANTS -->
   <section id="view-plants" class="view active">
-    <div class="alert-banner" id="photo-alert-banner" style="display:none;">
-      <div id="photo-alert-text"></div>
-      <button class="btn btn-warn btn-sm" onclick="switchView('alerts')">Ver alertas</button>
+    <div id="photo-alert-banner" class="rx-callout rx-callout-amber" style="display:none; margin-bottom:14px; align-items:center;">
+      <div class="rx-callout-icon">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      </div>
+      <div class="rx-callout-body" id="photo-alert-text"></div>
+      <button class="rx-btn rx-btn-amber rx-btn-sm" onclick="switchView('alerts')">Revisar</button>
     </div>
 
-    <div class="stats-grid">
-      <div class="stat-box" onclick="setFilter('all')">
-        <div class="stat-num" id="st-total">0</div>
-        <div class="stat-label">Total</div>
+    <div class="kpi-grid">
+      <div class="kpi-card" onclick="setFilter('all')">
+        <div class="kpi-label">Total</div>
+        <div class="kpi-value" id="st-total">0</div>
       </div>
-      <div class="stat-box" onclick="setFilter('alerta30')">
-        <div class="stat-num" id="st-photo" style="color:var(--danger)">0</div>
-        <div class="stat-label">Sin foto +30d</div>
+      <div class="kpi-card" onclick="setFilter('alerta30')">
+        <div class="kpi-label">Foto +30d</div>
+        <div class="kpi-value" id="st-photo" style="color:var(--red-11);">0</div>
       </div>
-      <div class="stat-box" onclick="setFilter('urgente')">
-        <div class="stat-num" id="st-urgent" style="color:var(--warn)">0</div>
-        <div class="stat-label">Atención</div>
+      <div class="kpi-card" onclick="setFilter('urgente')">
+        <div class="kpi-label">Con atención</div>
+        <div class="kpi-value" id="st-urgent" style="color:var(--amber-11);">0</div>
       </div>
-      <div class="stat-box" onclick="setFilter('pendiente')">
-        <div class="stat-num" id="st-pending" style="color:var(--info)">0</div>
-        <div class="stat-label">Info pend.</div>
+      <div class="kpi-card" onclick="setFilter('pendiente')">
+        <div class="kpi-label">Por identificar</div>
+        <div class="kpi-value" id="st-pending" style="color:var(--blue-11);">0</div>
       </div>
     </div>
 
-    <div class="controls">
-      <input type="search" id="search-input" class="search-input" placeholder="🔍 Buscar por nombre personalizado, especie, ubicación o nota..." oninput="renderPlants()" />
-      <div class="filter-row" id="filter-row">
-        <button class="chip active" data-filter="all" onclick="setFilter('all')">Todas</button>
-        <button class="chip" data-filter="alerta30" onclick="setFilter('alerta30')">📷 Alerta foto (+30d)</button>
-        <button class="chip" data-filter="sol" onclick="setFilter('sol')">☀️ Sol directo</button>
-        <button class="chip" data-filter="intermedio" onclick="setFilter('intermedio')">⛅ Sol mañana</button>
-        <button class="chip" data-filter="indirecta" onclick="setFilter('indirecta')">☁️ Luz indirecta</button>
-        <button class="chip" data-filter="urgente" onclick="setFilter('urgente')">🚨 Urgentes / Atención</button>
-        <button class="chip" data-filter="pendiente" onclick="setFilter('pendiente')">❓ Info pendiente</button>
+    <div class="toolbar">
+      <div class="rx-input-wrap">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="search" id="search-input" class="rx-input rx-input-search" placeholder="Buscar por apodo, nombre oficial, ubicación o diagnóstico..." oninput="renderPlants()" />
+      </div>
+      <div class="filter-scroll" id="filter-row">
+        <button class="rx-chip active" data-filter="all" onclick="setFilter('all')">Todas</button>
+        <button class="rx-chip" data-filter="alerta30" onclick="setFilter('alerta30')">Alerta foto (+30d)</button>
+        <button class="rx-chip" data-filter="urgente" onclick="setFilter('urgente')">Con atención</button>
+        <button class="rx-chip" data-filter="sol" onclick="setFilter('sol')">Sol directo</button>
+        <button class="rx-chip" data-filter="intermedio" onclick="setFilter('intermedio')">Sol mañana</button>
+        <button class="rx-chip" data-filter="indirecta" onclick="setFilter('indirecta')">Luz indirecta</button>
+        <button class="rx-chip" data-filter="pendiente" onclick="setFilter('pendiente')">Info pendiente</button>
       </div>
     </div>
 
     <div class="plant-grid" id="plant-grid"></div>
   </section>
 
-  <!-- VIEW 2: ALERTS (Solo basadas en fotos recientes y estado visual) -->
+  <!-- VIEW 2: ALERTS (Photo-driven & specific reasons only) -->
   <section id="view-alerts" class="view">
-    <div class="panel-card" style="padding:12px 14px; background:var(--surface-alt); border-color:var(--border);">
-      <div style="font-size:0.84rem; color:var(--primary);">
-        <strong>📸 Seguimiento visual sin tareas diarias:</strong> Aquí solo aparecen alertas cuando una planta lleva <strong>más de 30 días sin foto</strong> (o no tiene foto inicial), cuando su <strong>último estado visual</strong> requiere atención, o si falta identificarla.
+    <div class="rx-callout rx-callout-sage" style="margin-bottom:14px;">
+      <div class="rx-callout-icon">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+      </div>
+      <div class="rx-callout-body">
+        <strong>Alertas visuales sin registros diarios:</strong> solo verás plantas con <strong>diagnósticos específicos</strong> detectados en sus fotos o que lleven <strong>más de 30 días sin foto</strong>.
       </div>
     </div>
 
-    <div class="section-title">🚨 Estado visual urgente o en revisión (según última foto)</div>
-    <div class="agenda-list" id="alerts-visual"></div>
+    <div class="section-heading">Requieren atención (motivo específico)</div>
+    <div class="alert-list" id="alerts-visual"></div>
 
-    <div class="section-title">📷 Fotos pendientes (+30 días o sin foto inicial)</div>
-    <div class="agenda-list" id="alerts-photos"></div>
+    <div class="section-heading">Fotos pendientes (+30 días o sin foto inicial)</div>
+    <div class="alert-list" id="alerts-photos"></div>
 
-    <div class="section-title">❓ Fichas por completar (info pendiente)</div>
-    <div class="agenda-list" id="alerts-pending"></div>
+    <div class="section-heading">Fichas por identificar</div>
+    <div class="alert-list" id="alerts-pending"></div>
   </section>
 
-  <!-- VIEW 3: CLOUD & BACKUP -->
+  <!-- VIEW 3: CLOUD, AI & BACKUP -->
   <section id="view-cloud" class="view">
-    <div class="panel-card">
-      <h2 style="margin:0 0 6px; font-size:1.1rem;">☁️ Sincronización en tiempo real (Supabase)</h2>
-      <p style="margin:0 0 12px; font-size:0.85rem; color:var(--muted);">
-        Opcional: conecta tu proyecto gratuito de Supabase para que dos personas vean las mismas plantas, nombres personalizados y fotos al instante. Si lo dejas vacío, todo se guarda localmente en este dispositivo.
+    <!-- AI Vision Config -->
+    <div class="rx-card" style="margin-bottom:14px;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+        <h2 style="margin:0; font-size:15px; font-weight:600;">Verificación de especie y diagnóstico con IA (Gemini)</h2>
+        <span class="rx-badge rx-badge-sage" id="ai-badge-state">Inactiva</span>
+      </div>
+      <p style="margin:0 0 12px; font-size:13px; color:var(--sage-11);">
+        Activa tu clave gratuita de <strong>Google AI Studio (Gemini Vision)</strong> para que cada vez que subas una foto la app:
+        (1) te saque una <strong>alerta si la planta no corresponde a la ficha</strong>, y
+        (2) te diga <strong>exactamente por qué</strong> necesita atención o si está saludable.
       </p>
-      <div class="form-group">
-        <label>Supabase Project URL</label>
-        <input id="sb-url" class="form-control" placeholder="https://tuproyecto.supabase.co" />
-      </div>
-      <div class="form-group">
-        <label>Supabase Anon Public Key</label>
-        <input id="sb-key" class="form-control" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." />
-      </div>
-      <div class="form-group">
-        <label>Código de Balcón (compártelo con la otra persona)</label>
-        <input id="sb-room" class="form-control" placeholder="balcon-principal" />
+      <div class="rx-field">
+        <label class="rx-label">Gemini API Key (gratuita en aistudio.google.com/apikey)</label>
+        <input id="ai-key" type="password" class="rx-input" placeholder="AIzaSy..." />
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="btn btn-primary" onclick="saveSupabaseConfig()">🔗 Conectar y Sincronizar</button>
-        <button class="btn btn-secondary" onclick="syncNow(true)">🔄 Sincronizar ahora</button>
-        <button class="btn btn-secondary" onclick="copyShareConfigLink()">📤 Copiar enlace de invitación</button>
-        <button class="btn btn-danger btn-sm" onclick="disconnectSupabase()">Desconectar</button>
+        <button class="rx-btn rx-btn-solid" onclick="saveAIConfig()">Guardar clave de IA</button>
+        <button class="rx-btn rx-btn-surface" onclick="testAIConfig()">Probar conexión</button>
+        <button class="rx-btn rx-btn-red rx-btn-sm" onclick="clearAIConfig()">Quitar</button>
       </div>
-      <p id="sb-status" style="font-size:0.8rem; color:var(--muted); margin:10px 0 0;"></p>
+      <div id="ai-status" style="font-size:12px; color:var(--sage-11); margin-top:8px;"></div>
     </div>
 
-    <div class="panel-card">
-      <h2 style="margin:0 0 6px; font-size:1.1rem;">💾 Respaldo manual (JSON)</h2>
-      <p style="margin:0 0 12px; font-size:0.85rem; color:var(--muted);">
-        Exporta todas tus plantas, nombres personalizados, notas y fotos en un archivo seguro o importa un respaldo anterior.
+    <!-- Supabase Sync -->
+    <div class="rx-card" style="margin-bottom:14px;">
+      <h2 style="margin:0 0 6px; font-size:15px; font-weight:600;">Sincronización en tiempo real (Supabase)</h2>
+      <p style="margin:0 0 12px; font-size:13px; color:var(--sage-11);">
+        Opcional: conecta tu proyecto gratuito de Supabase para compartir las mismas fotos, apodos y alertas entre dos celulares.
+      </p>
+      <div class="rx-field">
+        <label class="rx-label">Supabase Project URL</label>
+        <input id="sb-url" class="rx-input" placeholder="https://tuproyecto.supabase.co" />
+      </div>
+      <div class="rx-field">
+        <label class="rx-label">Supabase Anon Public Key</label>
+        <input id="sb-key" class="rx-input" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." />
+      </div>
+      <div class="rx-field">
+        <label class="rx-label">Código de Balcón</label>
+        <input id="sb-room" class="rx-input" placeholder="balcon-principal" />
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="rx-btn rx-btn-solid" onclick="saveSupabaseConfig()">Conectar y sincronizar</button>
+        <button class="rx-btn rx-btn-surface" onclick="syncNow(true)">Sincronizar ahora</button>
+        <button class="rx-btn rx-btn-soft" onclick="copyShareConfigLink()">Copiar enlace de invitación</button>
+        <button class="rx-btn rx-btn-red rx-btn-sm" onclick="disconnectSupabase()">Desconectar</button>
+      </div>
+      <div id="sb-status" style="font-size:12px; color:var(--sage-11); margin-top:8px;"></div>
+    </div>
+
+    <!-- JSON Backup -->
+    <div class="rx-card" style="margin-bottom:14px;">
+      <h2 style="margin:0 0 6px; font-size:15px; font-weight:600;">Respaldo manual (JSON)</h2>
+      <p style="margin:0 0 12px; font-size:13px; color:var(--sage-11);">
+        Descarga una copia completa de tus plantas, apodos, fotos e historial, o restaura un respaldo anterior.
       </p>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="btn btn-primary" onclick="exportJSON()">⬇️ Exportar JSON</button>
-        <label class="btn btn-secondary" style="cursor:pointer;">
-          ⬆️ Importar JSON
+        <button class="rx-btn rx-btn-surface" onclick="exportJSON()">Exportar JSON</button>
+        <label class="rx-btn rx-btn-surface" style="cursor:pointer;">
+          Importar JSON
           <input type="file" accept=".json" style="display:none;" onchange="importJSON(event)" />
         </label>
       </div>
     </div>
 
-    <div class="panel-card">
-      <h2 style="margin:0 0 6px; font-size:1.1rem;">📱 Instalar como App en el celular</h2>
-      <ul style="margin:0; padding-left:18px; font-size:0.85rem; color:var(--muted); line-height:1.6;">
-        <li><strong>iPhone (Safari):</strong> Toca el botón <em>Compartir</em> (cuadro con flecha arriba) → <em>Agregar a inicio</em>.</li>
-        <li><strong>Android (Chrome):</strong> Toca el menú ⋮ arriba a la derecha → <em>Agregar a la pantalla principal</em> o <em>Instalar app</em>.</li>
+    <!-- Install Guide -->
+    <div class="rx-card">
+      <h2 style="margin:0 0 6px; font-size:15px; font-weight:600;">Instalar en el celular</h2>
+      <ul style="margin:0; padding-left:18px; font-size:13px; color:var(--sage-11); line-height:1.6;">
+        <li><strong>iPhone (Safari):</strong> Toca <em>Compartir</em> → <em>Agregar a inicio</em>.</li>
+        <li><strong>Android (Chrome):</strong> Menú ⋮ → <em>Agregar a la pantalla principal</em>.</li>
       </ul>
     </div>
   </section>
 </main>
 
 <!-- Mobile Bottom Nav -->
-<nav class="bottom-nav">
-  <button class="bnav-btn active" data-view="plants" onclick="switchView('plants')">
-    <span class="ico">🌿</span><span>Plantas</span>
+<nav class="rx-bottom-nav" aria-label="Navegación móvil">
+  <button class="bnav-item active" data-view="plants" onclick="switchView('plants')">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+    <span>Plantas</span>
   </button>
-  <button class="bnav-btn" data-view="alerts" onclick="switchView('alerts')">
-    <span class="ico">🔔</span><span>Alertas</span>
-    <span class="bnav-badge" id="alerts-badge" style="display:none;">0</span>
+  <button class="bnav-item" data-view="alerts" onclick="switchView('alerts')">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+    <span>Alertas</span>
+    <span class="bnav-count" id="alerts-badge" style="display:none;">0</span>
   </button>
-  <button class="bnav-btn" onclick="openNewPlantModal()">
-    <span class="ico">➕</span><span>Nueva</span>
+  <button class="bnav-item" onclick="openNewPlantModal()">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>
+    <span>Nueva</span>
   </button>
-  <button class="bnav-btn" data-view="cloud" onclick="switchView('cloud')">
-    <span class="ico">☁️</span><span>Nube</span>
+  <button class="bnav-item" data-view="cloud" onclick="switchView('cloud')">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+    <span>Nube e IA</span>
   </button>
 </nav>
 
-<!-- Plant Detail Modal -->
-<div class="modal-backdrop" id="detail-modal" onclick="if(event.target===this) closeModal('detail-modal')">
-  <div class="modal" id="detail-content"></div>
+<!-- Plant Detail Dialog -->
+<div class="rx-overlay" id="detail-modal" onclick="if(event.target===this) closeModal('detail-modal')">
+  <div class="rx-dialog" id="detail-content"></div>
 </div>
 
-<!-- New / Edit Plant Modal -->
-<div class="modal-backdrop" id="form-modal" onclick="if(event.target===this) closeModal('form-modal')">
-  <div class="modal">
-    <div class="modal-header">
-      <h2 id="form-title" style="margin:0; font-size:1.15rem;">➕ Nueva planta</h2>
-      <button class="close-btn" onclick="closeModal('form-modal')">✕</button>
+<!-- New / Edit Plant Dialog -->
+<div class="rx-overlay" id="form-modal" onclick="if(event.target===this) closeModal('form-modal')">
+  <div class="rx-dialog">
+    <div class="rx-dialog-header">
+      <h2 id="form-title" class="rx-dialog-title">Nueva planta</h2>
+      <button class="rx-btn rx-btn-surface rx-btn-icon" onclick="closeModal('form-modal')" aria-label="Cerrar">✕</button>
     </div>
     <form id="plant-form" onsubmit="savePlantForm(event)">
       <input type="hidden" id="f-id" />
-      <div class="form-group">
-        <label>🏷️ Nombre personalizado / apodo (opcional)</label>
-        <input id="f-nickname" class="form-control" placeholder="Ej. La consentida, Maceta morada, Don Ficus..." />
+      <div class="rx-field">
+        <label class="rx-label">Nombre personalizado / apodo (opcional)</label>
+        <input id="f-nickname" class="rx-input" placeholder="Ej. Maceta morada, Don Ficus, La consentida..." />
       </div>
-      <div class="form-group">
-        <label>Nombre oficial / común *</label>
-        <input id="f-name" class="form-control" required placeholder="Ej. Bonsái Ficus" />
+      <div class="rx-field">
+        <label class="rx-label">Nombre oficial / común *</label>
+        <input id="f-name" class="rx-input" required placeholder="Ej. Bonsái Ficus" />
       </div>
-      <div class="form-group">
-        <label>Nombre científico</label>
-        <input id="f-sci" class="form-control" placeholder="Ej. Ficus microcarpa" />
+      <div class="rx-field">
+        <label class="rx-label">Nombre científico</label>
+        <input id="f-sci" class="rx-input" placeholder="Ej. Ficus microcarpa" />
       </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label>Necesidad de luz</label>
-          <select id="f-light" class="form-control">
-            <option value="sol">☀️ Sol directo</option>
-            <option value="intermedio">⛅ Sol suave de mañana</option>
-            <option value="indirecta">☁️ Luz indirecta / semisombra</option>
-            <option value="pendiente">❓ Por definir</option>
+      <div class="rx-grid-2">
+        <div class="rx-field">
+          <label class="rx-label">Necesidad de luz</label>
+          <select id="f-light" class="rx-select">
+            <option value="sol">Sol directo</option>
+            <option value="intermedio">Sol suave de mañana</option>
+            <option value="indirecta">Luz indirecta / semisombra</option>
+            <option value="pendiente">Por definir</option>
           </select>
         </div>
-        <div class="form-group">
-          <label>Ubicación en balcón</label>
-          <select id="f-loc" class="form-control">
+        <div class="rx-field">
+          <label class="rx-label">Ubicación en balcón</label>
+          <select id="f-loc" class="rx-select">
             <option value="Baranda exterior">Baranda exterior</option>
             <option value="Baranda / Sol mañana">Baranda / Sol mañana</option>
             <option value="Pared / Semisombra">Pared / Semisombra</option>
@@ -647,67 +955,82 @@
           </select>
         </div>
       </div>
-      <div class="form-group">
-        <label>Estado visual actual</label>
-        <select id="f-status" class="form-control">
-          <option value="Saludable">✅ Saludable</option>
-          <option value="En observación">👀 En observación</option>
-          <option value="Requiere atención">⚠️ Requiere atención</option>
-          <option value="Urgente">🚨 Urgente</option>
-          <option value="Info pendiente">❓ Info pendiente</option>
+      <div class="rx-field">
+        <label class="rx-label">Estado visual actual</label>
+        <select id="f-status" class="rx-select">
+          <option value="Saludable">Saludable</option>
+          <option value="En observación">En observación</option>
+          <option value="Requiere atención">Requiere atención</option>
+          <option value="Urgente">Urgente</option>
+          <option value="Info pendiente">Info pendiente</option>
         </select>
       </div>
-      <div class="form-group">
-        <label>Notas y referencia de cuidados</label>
-        <textarea id="f-notes" class="form-control" placeholder="Luz, podas, alertas visuales..."></textarea>
+      <div class="rx-field">
+        <label class="rx-label">Motivo específico de atención (si aplica)</label>
+        <input id="f-reason" class="rx-input" placeholder="Ej. Hojas amarillas, sustrato compacto, podar espigas..." />
       </div>
-      <button type="submit" class="btn btn-primary" style="width:100%;">💾 Guardar planta</button>
+      <div class="rx-field">
+        <label class="rx-label">Referencia de cuidados</label>
+        <textarea id="f-notes" class="rx-textarea" placeholder="Luz ideal, podas, precauciones..."></textarea>
+      </div>
+      <button type="submit" class="rx-btn rx-btn-solid" style="width:100%;">Guardar planta</button>
     </form>
   </div>
 </div>
 
-<!-- Compare Modal -->
-<div class="modal-backdrop" id="compare-modal" onclick="if(event.target===this) closeModal('compare-modal')">
-  <div class="modal" id="compare-content"></div>
+<!-- Compare Dialog -->
+<div class="rx-overlay" id="compare-modal" onclick="if(event.target===this) closeModal('compare-modal')">
+  <div class="rx-dialog" id="compare-content"></div>
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="rx-toast" id="toast"></div>
 
 <script>
-/* ===================== INITIAL 29 PLANTS ===================== */
+/* ===================== INITIAL 29 PLANTS WITH SPECIFIC REASONS ===================== */
 const INITIAL_PLANTS = [
-  { id: 'corona-cristo', nickname: '', name: 'Corona de Cristo', sci: 'Euphorbia milii', light: 'sol', loc: 'Baranda exterior', status: 'Saludable', notes: 'Necesita sol directo para florecer abundante. Dejar secar el sustrato entre riegos. Abono para floración ocasional.' },
-  { id: 'rosal-miniatura', nickname: '', name: 'Rosal miniatura', sci: 'Rosa sp.', light: 'sol', loc: 'Baranda exterior', status: 'Requiere atención', notes: 'Mínimo 4–6 h de sol directo. Mantener buena aireación y revisar envés de hojas por pulgón.' },
-  { id: 'arbol-jade', nickname: '', name: 'Árbol de jade', sci: 'Crassula ovata', light: 'sol', loc: 'Baranda exterior', status: 'Requiere atención', notes: 'Revisar manchitas blancas en hojas: si salen con paño húmedo son cal; si son algodonosas, limpiar con alcohol (cochinilla).' },
-  { id: 'oreja-gato', nickname: '', name: 'Oreja de gato', sci: 'Kalanchoe tomentosa', light: 'sol', loc: 'Baranda exterior', status: 'Saludable', notes: 'Adaptación gradual al sol. Evitar mojar las hojas aterciopeladas. Sustrato muy drenante.' },
-  { id: 'kalanchoe-morada', nickname: 'Maceta morada', name: 'Kalanchoe', sci: 'Kalanchoe sp.', light: 'sol', loc: 'Baranda exterior', status: 'Requiere atención', notes: 'Ya está en la baranda exterior y se ve sana. Retirar la ramita completamente seca que está al lado para evitar hongos o plagas.' },
-  { id: 'suculenta-fantasma', nickname: '', name: 'Suculenta fantasma', sci: 'Graptopetalum paraguayense', light: 'sol', loc: 'Baranda exterior', status: 'Saludable', notes: 'Sol directo en baranda. Regar solo cuando el sustrato esté totalmente seco.' },
-  { id: 'albahaca', nickname: '', name: 'Albahaca', sci: 'Ocimum basilicum', light: 'sol', loc: 'Baranda exterior', status: 'Urgente', notes: 'URGENTE: Cortar todas las espigas de flores desde la base hoy mismo para que siga sacando hojas y no se debilite.' },
-  { id: 'romero', nickname: '', name: 'Romero', sci: 'Salvia rosmarinus', light: 'sol', loc: 'Colgante', status: 'Urgente', notes: 'URGENTE: Comparte maceta blanca colgante con el Rosario; el sustrato está oscuro y compacto. Mezclar con perlita, arena gruesa o cascarilla. Quiere sol pleno.' },
-  { id: 'incienso-oregano', nickname: '', name: 'Incienso / Orégano variegado', sci: 'Plectranthus sp.', light: 'sol', loc: 'Piso', status: 'Urgente', notes: 'URGENTE: Tallos largos y pelados por falta de luz. Podar dejando ~10 cm, subir a zona más iluminada y propagar los esquejes.' },
+  { id: 'corona-cristo', nickname: '', name: 'Corona de Cristo', sci: 'Euphorbia milii', light: 'sol', loc: 'Baranda exterior', status: 'Saludable', attentionReasons: [], notes: 'Necesita sol directo para florecer abundante. Dejar secar el sustrato entre riegos.' },
+  { id: 'rosal-miniatura', nickname: '', name: 'Rosal miniatura', sci: 'Rosa sp.', light: 'sol', loc: 'Baranda exterior', status: 'Requiere atención', attentionReasons: ['Necesita pasar a 4–6 h de sol directo para florecer y evitar hongos'], notes: 'Revisar envés de hojas por pulgón y mantener buena ventilación.' },
+  { id: 'arbol-jade', nickname: '', name: 'Árbol de jade', sci: 'Crassula ovata', light: 'sol', loc: 'Baranda exterior', status: 'Requiere atención', attentionReasons: ['Manchas blancas en hojas: verificar si es cal del agua o cochinilla'], notes: 'Si las manchas salen con paño húmedo son cal; si son algodonosas, limpiar con copito y alcohol.' },
+  { id: 'oreja-gato', nickname: '', name: 'Oreja de gato', sci: 'Kalanchoe tomentosa', light: 'sol', loc: 'Baranda exterior', status: 'Saludable', attentionReasons: [], notes: 'Adaptación gradual al sol. Evitar mojar las hojas aterciopeladas. Sustrato muy drenante.' },
+  { id: 'kalanchoe-morada', nickname: 'Maceta morada', name: 'Kalanchoe', sci: 'Kalanchoe sp.', light: 'sol', loc: 'Baranda exterior', status: 'Requiere atención', attentionReasons: ['Tiene una ramita completamente seca al lado que conviene retirar'], notes: 'La planta principal se ve sana en la baranda exterior; retirar la rama seca evita hongos o plagas.' },
+  { id: 'suculenta-fantasma', nickname: '', name: 'Suculenta fantasma', sci: 'Graptopetalum paraguayense', light: 'sol', loc: 'Baranda exterior', status: 'Saludable', attentionReasons: [], notes: 'Sol directo en baranda. Regar solo cuando el sustrato esté totalmente seco.' },
+  { id: 'albahaca', nickname: '', name: 'Albahaca', sci: 'Ocimum basilicum', light: 'sol', loc: 'Baranda exterior', status: 'Urgente', attentionReasons: ['Tiene espigas florales activas (debilita la planta y frena hojas nuevas)', 'Hojas inferiores amarillas'], notes: 'Cortar todas las espigas de flores desde la base hoy mismo.' },
+  { id: 'romero', nickname: '', name: 'Romero', sci: 'Salvia rosmarinus', light: 'sol', loc: 'Colgante', status: 'Urgente', attentionReasons: ['Sustrato muy oscuro y compacto (mal drenaje)', 'Comparte maceta con Rosario y le falta sol pleno'], notes: 'Mezclar la tierra con abundante perlita, arena gruesa o cascarilla para que drene rápido.' },
+  { id: 'incienso-oregano', nickname: '', name: 'Incienso / Orégano variegado', sci: 'Plectranthus sp.', light: 'sol', loc: 'Piso', status: 'Urgente', attentionReasons: ['Tallos largos y pelados por falta de luz en el piso'], notes: 'Podar dejando ~10 cm de tallo, subir a zona más iluminada y propagar los esquejes.' },
 
-  { id: 'coleo', nickname: '', name: 'Cóleo', sci: 'Coleus scutellarioides', light: 'intermedio', loc: 'Baranda / Sol mañana', status: 'Requiere atención', notes: '2–3 h de sol suave de mañana (evitar sol fuerte de tarde). Cortar tallo leñoso seco abajo a la derecha. Propagar puntas en agua para tupir. Cortar espigas florales.' },
-  { id: 'rosario', nickname: '', name: 'Rosario', sci: 'Curio rowleyanus', light: 'intermedio', loc: 'Colgante', status: 'Urgente', notes: 'Comparte maceta blanca con el Romero. Luz muy brillante sin sol fuerte de mediodía. Mejorar urgente el drenaje del sustrato.' },
-  { id: 'orquidea-cattleya', nickname: '', name: 'Orquídea Cattleya', sci: 'Cattleya sp.', light: 'intermedio', loc: 'Piso', status: 'Saludable', notes: 'Sol suave de mañana o luz muy brillante filtrada. Solo corteza de pino/carbón y abono diluido para orquídeas.' },
-  { id: 'trebol-morado', nickname: '', name: 'Trébol morado', sci: 'Oxalis triangularis', light: 'intermedio', loc: 'Baranda / Sol mañana', status: 'Saludable', notes: 'Sol suave de mañana o luz indirecta brillante. Proteger del sol fuerte de la tarde.' },
-  { id: 'tradescantia-morada', nickname: '', name: 'Tradescantia / Callisia morada', sci: 'Callisia repens', light: 'intermedio', loc: 'Colgante', status: 'Saludable', notes: 'Sol suave de mañana o luz brillante filtrada.' },
+  { id: 'coleo', nickname: '', name: 'Cóleo', sci: 'Coleus scutellarioides', light: 'intermedio', loc: 'Baranda / Sol mañana', status: 'Requiere atención', attentionReasons: ['Tallo leñoso seco sobresaliendo abajo a la derecha', 'Hojas inferiores perdiendo color fucsia por falta de luz suave'], notes: '2–3 h de sol suave de mañana (evitar sol fuerte de tarde). Cortar tallo seco y propagar puntas en agua para tupir.' },
+  { id: 'rosario', nickname: '', name: 'Rosario', sci: 'Curio rowleyanus', light: 'intermedio', loc: 'Colgante', status: 'Urgente', attentionReasons: ['Sustrato compacto y muy húmedo en la maceta blanca compartida'], notes: 'Luz muy brillante sin sol fuerte de mediodía. Mejorar urgente el drenaje.' },
+  { id: 'orquidea-cattleya', nickname: '', name: 'Orquídea Cattleya', sci: 'Cattleya sp.', light: 'intermedio', loc: 'Piso', status: 'Saludable', attentionReasons: [], notes: 'Sol suave de mañana o luz muy brillante filtrada. Solo corteza de pino/carbón.' },
+  { id: 'trebol-morado', nickname: '', name: 'Trébol morado', sci: 'Oxalis triangularis', light: 'intermedio', loc: 'Baranda / Sol mañana', status: 'Saludable', attentionReasons: [], notes: 'Sol suave de mañana o luz indirecta brillante. Proteger del sol fuerte de la tarde.' },
+  { id: 'tradescantia-morada', nickname: '', name: 'Tradescantia / Callisia morada', sci: 'Callisia repens', light: 'intermedio', loc: 'Colgante', status: 'Saludable', attentionReasons: [], notes: 'Sol suave de mañana o luz brillante filtrada.' },
 
-  { id: 'orquidea-phalaenopsis', nickname: '', name: 'Orquídeas Phalaenopsis', sci: 'Phalaenopsis sp.', light: 'indirecta', loc: 'Colgante', status: 'Saludable', notes: 'Maceta blanca colgante. Luz brillante filtrada; el sol directo las quema. Limpiar hojas con paño húmedo ocasionalmente.' },
-  { id: 'gloxinia', nickname: '', name: 'Gloxinia', sci: 'Sinningia speciosa', light: 'indirecta', loc: 'Pared / Semisombra', status: 'Requiere atención', notes: 'NUNCA mojar sus hojas peludas al regar (se manchan y pudren). Luz indirecta y buena aireación.' },
-  { id: 'begonias', nickname: '', name: 'Begonias', sci: 'Begonia sp.', light: 'indirecta', loc: 'Pared / Semisombra', status: 'Saludable', notes: 'Semisombra luminosa; el sol directo quema hojas y flores.' },
-  { id: 'ciclamen', nickname: '', name: 'Ciclamen', sci: 'Cyclamen persicum', light: 'indirecta', loc: 'Pared / Semisombra', status: 'Requiere atención', notes: 'Lugar fresco sin sol directo. Regar POR INMERSIÓN (15 min en plato con agua) sin mojar el bulbo central. Retirar flores marchitas girando desde la base.' },
-  { id: 'anturio', nickname: '', name: 'Anturio', sci: 'Anthurium sp.', light: 'indirecta', loc: 'Pared / Semisombra', status: 'Saludable', notes: 'Luz indirecta brillante. Vaciar plato sobrante a los 15 min y limpiar polvo de hojas.' },
-  { id: 'zamioculca', nickname: '', name: 'Zamioculca', sci: 'Zamioculcas zamiifolia', light: 'indirecta', loc: 'Pared / Semisombra', status: 'Saludable', notes: 'Dejar secar por completo entre riegos. Rotar 1/4 de vuelta cada semana y limpiar hojas.' },
-  { id: 'pilea', nickname: '', name: 'Pilea (hojas redondas)', sci: 'Pilea peperomioides', light: 'indirecta', loc: 'Pared / Semisombra', status: 'Saludable', notes: 'Luz indirecta brillante. Girar un cuarto de vuelta cada semana para que crezca derecha.' },
-  { id: 'planta-amistad', nickname: '', name: 'Planta de la amistad', sci: 'Pilea involucrata', light: 'indirecta', loc: 'Pared / Semisombra', status: 'Saludable', notes: 'Hojas texturizadas. Semisombra luminosa.' },
-  { id: 'cinta-mala-madre', nickname: '', name: 'Cinta / Mala madre', sci: 'Chlorophytum comosum', light: 'indirecta', loc: 'Pared / Semisombra', status: 'Saludable', notes: 'Semisombra luminosa.' },
-  { id: 'tradescantia-variegada', nickname: '', name: 'Tradescantia variegada', sci: 'Tradescantia sp.', light: 'indirecta', loc: 'Pared / Semisombra', status: 'Requiere atención', notes: 'Podar todas las puntas y tallos secos del costado derecho para estimular brotes nuevos y compactos.' },
+  { id: 'orquidea-phalaenopsis', nickname: '', name: 'Orquídeas Phalaenopsis', sci: 'Phalaenopsis sp.', light: 'indirecta', loc: 'Colgante', status: 'Saludable', attentionReasons: [], notes: 'Maceta blanca colgante. Luz brillante filtrada; el sol directo quema sus hojas.' },
+  { id: 'gloxinia', nickname: '', name: 'Gloxinia', sci: 'Sinningia speciosa', light: 'indirecta', loc: 'Pared / Semisombra', status: 'Saludable', attentionReasons: [], notes: 'Precaución: nunca mojar sus hojas peludas al regar para evitar manchas y pudrición.' },
+  { id: 'begonias', nickname: '', name: 'Begonias', sci: 'Begonia sp.', light: 'indirecta', loc: 'Pared / Semisombra', status: 'Saludable', attentionReasons: [], notes: 'Semisombra luminosa; el sol directo quema hojas y flores.' },
+  { id: 'ciclamen', nickname: '', name: 'Ciclamen', sci: 'Cyclamen persicum', light: 'indirecta', loc: 'Pared / Semisombra', status: 'Requiere atención', attentionReasons: ['Flores marchitas por retirar desde la base con giro suave'], notes: 'Lugar fresco sin sol directo. Regar por inmersión (15 min en plato) sin mojar el bulbo central.' },
+  { id: 'anturio', nickname: '', name: 'Anturio', sci: 'Anthurium sp.', light: 'indirecta', loc: 'Pared / Semisombra', status: 'Saludable', attentionReasons: [], notes: 'Luz indirecta brillante. Vaciar plato sobrante a los 15 min y limpiar polvo de hojas.' },
+  { id: 'zamioculca', nickname: '', name: 'Zamioculca', sci: 'Zamioculcas zamiifolia', light: 'indirecta', loc: 'Pared / Semisombra', status: 'Saludable', attentionReasons: [], notes: 'Dejar secar por completo entre riegos. Rotar 1/4 de vuelta cada semana.' },
+  { id: 'pilea', nickname: '', name: 'Pilea (hojas redondas)', sci: 'Pilea peperomioides', light: 'indirecta', loc: 'Pared / Semisombra', status: 'Saludable', attentionReasons: [], notes: 'Luz indirecta brillante. Girar un cuarto de vuelta cada semana para que crezca derecha.' },
+  { id: 'planta-amistad', nickname: '', name: 'Planta de la amistad', sci: 'Pilea involucrata', light: 'indirecta', loc: 'Pared / Semisombra', status: 'Saludable', attentionReasons: [], notes: 'Hojas texturizadas. Semisombra luminosa.' },
+  { id: 'cinta-mala-madre', nickname: '', name: 'Cinta / Mala madre', sci: 'Chlorophytum comosum', light: 'indirecta', loc: 'Pared / Semisombra', status: 'Saludable', attentionReasons: [], notes: 'Semisombra luminosa.' },
+  { id: 'tradescantia-variegada', nickname: '', name: 'Tradescantia variegada', sci: 'Tradescantia sp.', light: 'indirecta', loc: 'Pared / Semisombra', status: 'Requiere atención', attentionReasons: ['Puntas y tallos secos en el costado derecho que necesitan poda'], notes: 'Podar las partes secas estimula brotes nuevos y compactos.' },
 
-  { id: 'bonsai', nickname: '', name: 'Bonsái (Posible Ficus)', sci: 'Ficus sp. (por confirmar)', light: 'pendiente', loc: 'Baranda / Sol mañana', status: 'Info pendiente', notes: 'PENDIENTE: Subir foto de cuerpo completo (tronco, copa y sustrato) para confirmar especie y luz ideal.' },
-  { id: 'bromelia', nickname: '', name: 'Bromelia', sci: 'Bromeliaceae', light: 'indirecta', loc: 'Pared / Semisombra', status: 'Info pendiente', notes: 'PENDIENTE: Confirmar si mantiene agua en el centro de la roseta y si ha florecido recientemente.' },
-  { id: 'maceta-cemento-paticas', nickname: 'Maceta de cemento con paticas', name: 'Planta por identificar', sci: 'Por identificar', light: 'pendiente', loc: 'Piso', status: 'Info pendiente', notes: 'Ubicada bajo el Ciclamen. PENDIENTE: Foto de cerca de las hojas y raíces marrones expuestas para identificar y evaluar trasplante.' },
-  { id: 'tallos-lenosos-espiga', nickname: '', name: 'Planta de tallos leñosos con espiga verde', sci: 'Posible Peperomia / Pilea', light: 'pendiente', loc: 'Pared / Semisombra', status: 'Info pendiente', notes: 'Ubicada junto al Anturio. PENDIENTE: Foto de cerca de las hojas para confirmar especie.' },
-  { id: 'enredadera-baranda', nickname: '', name: 'Enredadera de la baranda', sci: 'Por identificar', light: 'pendiente', loc: 'Baranda exterior', status: 'Info pendiente', notes: 'Esquina del Incienso. PENDIENTE: Foto de hojas y base para confirmar si es planta independiente o rama del Plectranthus.' }
+  { id: 'bonsai', nickname: '', name: 'Bonsái (Posible Ficus)', sci: 'Ficus sp. (por confirmar)', light: 'pendiente', loc: 'Baranda / Sol mañana', status: 'Info pendiente', attentionReasons: ['Falta foto de cuerpo completo (tronco, copa y sustrato) para confirmar especie'], notes: 'Subir foto para definir luz exacta y estado del sustrato.' },
+  { id: 'bromelia', nickname: '', name: 'Bromelia', sci: 'Bromeliaceae', light: 'indirecta', loc: 'Pared / Semisombra', status: 'Info pendiente', attentionReasons: ['Confirmar si tiene agua en la roseta central y si floreció recientemente'], notes: 'Luz indirecta / semisombra luminosa.' },
+  { id: 'maceta-cemento-paticas', nickname: 'Maceta de cemento con paticas', name: 'Planta por identificar', sci: 'Por identificar', light: 'pendiente', loc: 'Piso', status: 'Info pendiente', attentionReasons: ['Falta foto de cerca de hojas y raíces marrones expuestas (bajo el Ciclamen)'], notes: 'Evaluar especie y si requiere trasplante.' },
+  { id: 'tallos-lenosos-espiga', nickname: '', name: 'Planta de tallos leñosos con espiga verde', sci: 'Posible Peperomia / Pilea', light: 'pendiente', loc: 'Pared / Semisombra', status: 'Info pendiente', attentionReasons: ['Falta foto de cerca de las hojas (junto al Anturio) para confirmar especie'], notes: 'Confirmar si es Peperomia o Pilea.' },
+  { id: 'enredadera-baranda', nickname: '', name: 'Enredadera de la baranda', sci: 'Por identificar', light: 'pendiente', loc: 'Baranda exterior', status: 'Info pendiente', attentionReasons: ['Falta foto de hojas y base (esquina del Incienso) para confirmar si es planta aparte'], notes: 'Confirmar si es independiente o rama del Plectranthus.' }
+];
+
+const DIAGNOSTIC_PRESETS = [
+  'Hojas amarillas',
+  'Puntas secas o quemadas por sol',
+  'Manchas blancas / posible plaga',
+  'Sustrato compacto o exceso de humedad',
+  'Tallos estirados (falta luz)',
+  'Hojas caídas / falta de agua',
+  'Flores marchitas o espigas por podar',
+  'Necesita trasplante / raíces expuestas'
 ];
 
 /* ===================== STATE & INDEXEDDB ===================== */
@@ -722,10 +1045,10 @@ let state = {
 };
 let weatherData = { temp: null, hum: null, rain: 0, code: 0, desc: 'Cargando...' };
 let currentFilter = 'all';
-let currentView = 'plants';
 let activePlantId = null;
 let pendingPhotoDataUrl = null;
-let selectedLogTags = new Set();
+let pendingAIResult = null;
+let selectedDiagnosticReasons = new Set();
 
 function openDB() {
   return new Promise((resolve, reject) => {
@@ -748,9 +1071,7 @@ async function loadLocalState() {
       req.onsuccess = () => resolve(req.result || null);
       req.onerror = () => resolve(null);
     });
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
 
 async function saveLocalState(pushCloud = true) {
@@ -763,19 +1084,12 @@ async function saveLocalState(pushCloud = true) {
       tx.oncomplete = resolve;
       tx.onerror = reject;
     });
-  } catch (e) {
-    console.warn('Error guardando en IndexedDB:', e);
-  }
-  if (pushCloud && getSupabaseConfig()) {
-    pushToSupabase();
-  }
+  } catch (e) { console.warn('IndexedDB error:', e); }
+  if (pushCloud && getSupabaseConfig()) pushToSupabase();
 }
 
 function createInitialPlants() {
-  return INITIAL_PLANTS.map(p => ({
-    ...p,
-    logs: []
-  }));
+  return INITIAL_PLANTS.map(p => ({ ...p, logs: [] }));
 }
 
 /* ===================== HELPERS ===================== */
@@ -799,16 +1113,29 @@ function getLatestPhotoLog(plant) {
 }
 function getPhotoStatus(plant) {
   const latest = getLatestPhotoLog(plant);
-  if (!latest) return { type: 'none', days: 999, label: '📷 Sin foto aún', alert: true };
+  if (!latest) return { type: 'none', days: 999, label: 'Sin foto', alert: true };
   const d = daysBetween(latest.date);
-  if (d >= 30) return { type: 'warn', days: d, label: `⚠️ Hace ${d}d sin foto`, alert: true };
-  return { type: 'ok', days: d, label: d === 0 ? '✅ Foto hoy' : `✅ Foto hace ${d}d`, alert: false };
+  if (d >= 30) return { type: 'warn', days: d, label: `${d}d sin foto`, alert: true };
+  return { type: 'ok', days: d, label: d === 0 ? 'Foto hoy' : `Hace ${d}d`, alert: false };
 }
 function getLightLabel(l) {
-  if (l === 'sol') return '☀️ Sol directo';
-  if (l === 'intermedio') return '⛅ Sol mañana';
-  if (l === 'indirecta') return '☁️ Luz indirecta';
-  return '❓ Por definir';
+  if (l === 'sol') return 'Sol directo';
+  if (l === 'intermedio') return 'Sol mañana';
+  if (l === 'indirecta') return 'Luz indirecta';
+  return 'Luz por definir';
+}
+function getStatusBadgeClass(status) {
+  if (status === 'Saludable') return 'rx-badge-jade';
+  if (status === 'Urgente') return 'rx-badge-red';
+  if (status === 'Requiere atención' || status === 'En observación') return 'rx-badge-amber';
+  if (status === 'Info pendiente') return 'rx-badge-blue';
+  return 'rx-badge-sage';
+}
+function getPlantActiveReasons(p) {
+  const latest = (p.logs || []).slice().sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (latest && Array.isArray(latest.reasons) && latest.reasons.length) return latest.reasons;
+  if (Array.isArray(p.attentionReasons) && p.attentionReasons.length) return p.attentionReasons;
+  return [];
 }
 function showToast(msg) {
   const el = document.getElementById('toast');
@@ -822,7 +1149,7 @@ function escapeHTML(str = '') {
 }
 
 /* ===================== IMAGE COMPRESSION ===================== */
-function compressImage(file, maxDim = 800, quality = 0.72) {
+function compressImage(file, maxDim = 900, quality = 0.76) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -833,8 +1160,7 @@ function compressImage(file, maxDim = 800, quality = 0.72) {
         else if (height > maxDim) { width = Math.round(width * maxDim / height); height = maxDim; }
         const canvas = document.createElement('canvas');
         canvas.width = width; canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
+        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
         resolve(canvas.toDataURL('image/jpeg', quality));
       };
       img.onerror = reject;
@@ -845,6 +1171,122 @@ function compressImage(file, maxDim = 800, quality = 0.72) {
   });
 }
 
+/* ===================== GEMINI VISION AI (SPECIES CHECK + SPECIFIC DIAGNOSIS) ===================== */
+function getGeminiKey() {
+  return (localStorage.getItem('balcon_gemini_key') || '').trim();
+}
+
+function loadAIInputs() {
+  const k = getGeminiKey();
+  document.getElementById('ai-key').value = k;
+  const badge = document.getElementById('ai-badge-state');
+  const statusEl = document.getElementById('ai-status');
+  if (k) {
+    badge.className = 'rx-badge rx-badge-jade';
+    badge.textContent = 'Activa';
+    statusEl.textContent = 'Clave guardada localmente. Al subir cualquier foto se verificará la especie y el diagnóstico visual.';
+  } else {
+    badge.className = 'rx-badge rx-badge-sage';
+    badge.textContent = 'Inactiva';
+    statusEl.textContent = 'Sin clave configurada. Puedes subir fotos normalmente y elegir el motivo manualmente.';
+  }
+}
+
+function saveAIConfig() {
+  const k = document.getElementById('ai-key').value.trim();
+  if (!k) return showToast('Pega tu Gemini API Key primero');
+  localStorage.setItem('balcon_gemini_key', k);
+  loadAIInputs();
+  showToast('Clave de Gemini Vision guardada');
+}
+
+function clearAIConfig() {
+  localStorage.removeItem('balcon_gemini_key');
+  loadAIInputs();
+  showToast('Clave de IA eliminada');
+}
+
+async function testAIConfig() {
+  const k = document.getElementById('ai-key').value.trim() || getGeminiKey();
+  if (!k) return showToast('Ingresa primero tu Gemini API Key');
+  document.getElementById('ai-status').textContent = 'Probando conexión con Gemini...';
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(k)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: 'Responde solo OK' }] }] })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    localStorage.setItem('balcon_gemini_key', k);
+    loadAIInputs();
+    document.getElementById('ai-status').textContent = 'Conexión exitosa con Gemini Vision.';
+    showToast('Conexión con IA verificada');
+  } catch (e) {
+    document.getElementById('ai-status').textContent = 'No se pudo conectar. Verifica que la API Key sea válida en aistudio.google.com/apikey.';
+    showToast('Error verificando clave de IA');
+  }
+}
+
+async function analyzePhotoWithAI(plant, dataUrl) {
+  const key = getGeminiKey();
+  if (!key) return null;
+
+  const base64Data = dataUrl.split(',')[1];
+  const isUnidentified = plant.status === 'Info pendiente' || /por identificar|por confirmar/i.test(`${plant.name} ${plant.sci}`);
+
+  const prompt = `Eres un botánico experto evaluando la foto de una planta de balcón.
+La ficha donde el usuario está subiendo esta foto corresponde a:
+- Nombre oficial: "${plant.name}"
+- Nombre científico: "${plant.sci || 'No especificado'}"
+- Apodo del usuario: "${plant.nickname || 'Ninguno'}"
+- ¿Ficha pendiente de identificar?: ${isUnidentified ? 'SÍ' : 'NO'}
+
+Analiza la imagen y responde ÚNICAMENTE un objeto JSON válido con esta estructura exacta:
+{
+  "is_plant": true o false,
+  "matches_species": true o false (si la ficha está pendiente de identificar y hay una planta clara, devuelve true; si la ficha tiene especie definida y la foto muestra claramente OTRA planta diferente o un objeto no vegetal, devuelve false),
+  "detected_name": "Nombre común en español de lo que ves en la foto",
+  "detected_scientific": "Nombre científico aproximado o vacío",
+  "mismatch_explanation": "Si matches_species es false, explica brevemente en 1 frase por qué no corresponde a ${plant.name}. Si coincide, deja cadena vacía.",
+  "suggested_status": "Saludable" | "En observación" | "Requiere atención" | "Urgente",
+  "specific_reasons": ["Lista de 1 a 3 hallazgos visuales CONCRETOS y específicos observados en la foto. Si está saludable, describe signos positivos concretos como 'Follaje verde firme sin manchas'. Si requiere atención o es urgente, explica EXACTAMENTE por qué: ej. 'Hojas inferiores amarillentas', 'Puntas secas', 'Espigas florales debilitando la planta', 'Posible cochinilla blanca'."],
+  "recommended_action": "1 acción concreta y breve para el usuario."
+}`;
+
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{
+        parts: [
+          { text: prompt },
+          { inlineData: { mimeType: 'image/jpeg', data: base64Data } }
+        ]
+      }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        temperature: 0.2
+      }
+    })
+  });
+  if (!res.ok) throw new Error('Error de Gemini API: ' + res.status);
+  const json = await res.json();
+  const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+  return JSON.parse(rawText);
+}
+
+function findMatchingPlantInInventory(detectedName = '', detectedSci = '', excludeId = '') {
+  const needle = `${detectedName} ${detectedSci}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (!needle.trim()) return null;
+  const words = needle.split(/[^a-z]+/).filter(w => w.length >= 4);
+  for (const p of state.plants) {
+    if (p.id === excludeId) continue;
+    const hay = `${p.name} ${p.sci} ${p.nickname || ''}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (words.some(w => hay.includes(w))) return p;
+  }
+  return null;
+}
+
 /* ===================== WEATHER (OPEN-METEO) ===================== */
 async function fetchWeather() {
   const { lat, lon, name } = state.weatherLoc || { name: 'Medellín', lat: 6.2442, lon: -75.5812 };
@@ -853,12 +1295,13 @@ async function fetchWeather() {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code&daily=precipitation_sum&timezone=auto&forecast_days=1`;
     const res = await fetch(url);
     const data = await res.json();
-    const temp = Math.round(data.current.temperature_2m);
-    const hum = Math.round(data.current.relative_humidity_2m);
-    const rain = Number((data.daily?.precipitation_sum?.[0] || 0).toFixed(1));
-    const code = data.current.weather_code;
-    const desc = weatherCodeDesc(code);
-    weatherData = { temp, hum, rain, code, desc };
+    weatherData = {
+      temp: Math.round(data.current.temperature_2m),
+      hum: Math.round(data.current.relative_humidity_2m),
+      rain: Number((data.daily?.precipitation_sum?.[0] || 0).toFixed(1)),
+      code: data.current.weather_code,
+      desc: weatherCodeDesc(data.current.weather_code)
+    };
     renderWeather();
   } catch {
     document.getElementById('w-desc').textContent = 'Sin conexión al clima';
@@ -866,12 +1309,12 @@ async function fetchWeather() {
 }
 
 function weatherCodeDesc(code) {
-  if (code === 0) return 'Despejado ☀️';
-  if (code <= 3) return 'Parcialmente nublado ⛅';
-  if (code <= 48) return 'Neblina 🌫️';
-  if (code <= 67) return 'Lluvia 🌧️';
-  if (code <= 82) return 'Chubascos 🌦️';
-  return 'Tormenta ⛈️';
+  if (code === 0) return 'Despejado';
+  if (code <= 3) return 'Parcialmente nublado';
+  if (code <= 48) return 'Neblina';
+  if (code <= 67) return 'Lluvia';
+  if (code <= 82) return 'Chubascos';
+  return 'Tormenta';
 }
 
 function renderWeather() {
@@ -881,59 +1324,52 @@ function renderWeather() {
   document.getElementById('w-rain').textContent = `${weatherData.rain} mm`;
 
   const adv = document.getElementById('w-advice');
-  adv.className = 'weather-advice';
+  adv.className = 'weather-note';
   const msgs = [];
   if (weatherData.rain > 3) {
     adv.classList.add('rain');
-    msgs.push('🌧️ Lluvia fuerte hoy: revisa que no quede agua estancada en platos de la baranda.');
+    msgs.push('Lluvia fuerte hoy: revisa que no quede agua estancada en platos de la baranda exterior.');
   }
   if ((weatherData.temp !== null && weatherData.temp > 28) || (weatherData.hum !== null && weatherData.hum < 45)) {
     adv.classList.add('hot');
-    msgs.push('☀️ Día cálido/seco: vigila visualmente si el Cóleo, la Albahaca o el Rosal se ven decaídos.');
+    msgs.push('Día cálido o seco: vigila visualmente si el Cóleo, la Albahaca o el Rosal decaen.');
   }
   if (weatherData.hum !== null && weatherData.hum > 80) {
-    msgs.push('🍄 Humedad alta (>80%): buena ventilación y evita mojar hojas de Gloxinia y Rosal.');
+    msgs.push('Humedad alta (>80%): buena ventilación y evita mojar hojas de Gloxinia y Rosal.');
   }
-  if (!msgs.length) {
-    msgs.push('✅ Clima agradable hoy en tu balcón.');
-  }
-  adv.textContent = msgs.join(' ');
+  adv.textContent = msgs.length ? msgs.join(' ') : 'Condiciones estables hoy en tu balcón.';
 }
 
 function useMyLocation() {
   if (!navigator.geolocation) return showToast('Tu navegador no soporta geolocalización');
-  showToast('Obteniendo tu ubicación...');
+  showToast('Obteniendo ubicación...');
   navigator.geolocation.getCurrentPosition(async (pos) => {
     state.weatherLoc = { name: 'Mi ubicación', lat: pos.coords.latitude, lon: pos.coords.longitude };
     await saveLocalState(false);
     fetchWeather();
     showToast('Ubicación actualizada');
-  }, () => showToast('No se pudo obtener el permiso de ubicación'));
+  }, () => showToast('No se obtuvo permiso de ubicación'));
 }
 
 async function changeCityPrompt() {
-  const city = prompt('Escribe el nombre de tu ciudad (ej. Medellín, Bogotá, Cali):', state.weatherLoc?.name || 'Medellín');
+  const city = prompt('Escribe tu ciudad (ej. Medellín, Bogotá, Cali):', state.weatherLoc?.name || 'Medellín');
   if (!city || !city.trim()) return;
   try {
     const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city.trim())}&count=1&language=es`);
     const data = await res.json();
-    if (!data.results || !data.results.length) return showToast('No se encontró esa ciudad');
+    if (!data.results || !data.results.length) return showToast('Ciudad no encontrada');
     const r = data.results[0];
     state.weatherLoc = { name: r.name, lat: r.latitude, lon: r.longitude };
     await saveLocalState(false);
     fetchWeather();
     showToast(`Clima actualizado a ${r.name}`);
-  } catch {
-    showToast('Error buscando la ciudad');
-  }
+  } catch { showToast('Error buscando ciudad'); }
 }
 
 /* ===================== RENDER PLANTS ===================== */
 function setFilter(f) {
   currentFilter = f;
-  document.querySelectorAll('#filter-row .chip').forEach(c => {
-    c.classList.toggle('active', c.dataset.filter === f);
-  });
+  document.querySelectorAll('#filter-row .rx-chip').forEach(c => c.classList.toggle('active', c.dataset.filter === f));
   switchView('plants');
   renderPlants();
 }
@@ -956,14 +1392,15 @@ function renderPlants() {
   const banner = document.getElementById('photo-alert-banner');
   if (alertCount > 0) {
     banner.style.display = 'flex';
-    document.getElementById('photo-alert-text').innerHTML = `<strong>📷 Tienes ${alertCount} plantas</strong> sin foto inicial o con más de 30 días sin foto nueva.`;
+    document.getElementById('photo-alert-text').innerHTML = `<strong>${alertCount} plantas</strong> no tienen foto inicial o superaron los 30 días sin actualización visual.`;
   } else {
     banner.style.display = 'none';
   }
 
   const filtered = state.plants.filter(p => {
+    const reasons = getPlantActiveReasons(p).join(' ');
     if (q) {
-      const hay = `${p.nickname || ''} ${p.name} ${p.sci} ${p.loc} ${p.notes} ${p.status}`.toLowerCase();
+      const hay = `${p.nickname || ''} ${p.name} ${p.sci} ${p.loc} ${p.notes} ${p.status} ${reasons}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     if (currentFilter === 'alerta30') return getPhotoStatus(p).alert;
@@ -977,7 +1414,7 @@ function renderPlants() {
 
   const grid = document.getElementById('plant-grid');
   if (!filtered.length) {
-    grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:32px; color:var(--muted);">No hay plantas que coincidan con este filtro.</div>`;
+    grid.innerHTML = `<div class="rx-card" style="grid-column:1/-1; text-align:center; color:var(--sage-11); padding:32px;">No hay plantas que coincidan con este filtro.</div>`;
     return;
   }
 
@@ -985,34 +1422,51 @@ function renderPlants() {
     const latest = getLatestPhotoLog(p);
     const ps = getPhotoStatus(p);
     const hasNick = Boolean(p.nickname && p.nickname.trim());
-    const statusClass = p.status === 'Urgente' ? 'urgente' : (p.status === 'Info pendiente' ? 'pendiente' : (p.status === 'Requiere atención' ? 'atencion' : ''));
-    const photoBadgeClass = ps.type === 'ok' ? 'photo-ok' : (ps.type === 'warn' ? 'photo-warn' : 'photo-none');
+    const reasons = getPlantActiveReasons(p);
+    const showReason = (p.status === 'Urgente' || p.status === 'Requiere atención') && reasons.length;
+    const photoBadgeClass = ps.type === 'ok' ? 'rx-badge-jade' : (ps.type === 'warn' ? 'rx-badge-red' : 'rx-badge-amber');
+
     return `
       <article class="plant-card" onclick="openPlantDetail('${p.id}')">
-        <div class="card-cover">
-          ${latest ? `<img src="${latest.photo}" alt="${escapeHTML(getDisplayName(p))}" loading="lazy" />` : `<div class="cover-placeholder">🪴<span>Toca para subir foto</span></div>`}
-          <span class="badge-top-left">${getLightLabel(p.light)}</span>
-          <span class="badge-top-right ${photoBadgeClass}">${ps.label}</span>
+        <div class="plant-cover">
+          ${latest ? `<img src="${latest.photo}" alt="${escapeHTML(getDisplayName(p))}" loading="lazy" />` : `
+            <div class="cover-empty">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+              <span>Subir foto</span>
+            </div>
+          `}
+          <span class="rx-badge rx-badge-sage cover-tl" style="background:rgba(251,253,252,0.92);">${getLightLabel(p.light)}</span>
+          <span class="rx-badge ${photoBadgeClass} cover-tr">${ps.label}</span>
         </div>
-        <div class="card-body">
-          <h3 class="card-title">${escapeHTML(getDisplayName(p))}</h3>
-          ${hasNick ? `<div class="card-official">${escapeHTML(p.name)}</div>` : ''}
-          <div class="card-sci">${escapeHTML(p.sci || '')}</div>
-          <div class="card-tags">
-            <span class="tag ${statusClass}">${escapeHTML(p.status)}</span>
-            <span class="tag">📍 ${escapeHTML(p.loc)}</span>
+        <div class="plant-body">
+          <h3 class="plant-title">${escapeHTML(getDisplayName(p))}</h3>
+          ${hasNick ? `<div class="plant-official">${escapeHTML(p.name)}</div>` : ''}
+          <div class="plant-sci">${escapeHTML(p.sci || '')}</div>
+          <div class="plant-meta-row">
+            <span class="rx-badge ${getStatusBadgeClass(p.status)}">${escapeHTML(p.status)}</span>
+            <span class="rx-badge rx-badge-sage">${escapeHTML(p.loc)}</span>
           </div>
-          <div class="card-note">${escapeHTML(p.notes || 'Sin notas aún.')}</div>
+          ${showReason ? `
+            <div class="plant-reason-pill ${p.status === 'Urgente' ? 'urgent' : ''}">
+              <strong>Por qué:</strong> ${escapeHTML(reasons[0])}
+            </div>
+          ` : `<div class="plant-note-preview">${escapeHTML(p.notes || '')}</div>`}
         </div>
       </article>
     `;
   }).join('');
 
-  document.getElementById('header-sub').innerHTML = `${state.plants.length} plantas · <span class="sync-dot ${getSupabaseConfig() ? 'online' : ''}" id="sync-dot"></span> <span id="sync-label">${getSupabaseConfig() ? 'Nube activa' : 'Solo local'}</span>`;
+  const sbOnline = Boolean(getSupabaseConfig());
+  const aiOnline = Boolean(getGeminiKey());
+  document.getElementById('header-sub').innerHTML = `
+    <span>${state.plants.length} plantas</span> ·
+    <span class="status-dot ${sbOnline || aiOnline ? 'online' : ''}"></span>
+    <span>${sbOnline ? 'Nube' : 'Local'}${aiOnline ? ' · IA activa' : ''}</span>
+  `;
   renderAlerts();
 }
 
-/* ===================== ALERTS VIEW (PHOTO & VISUAL ONLY) ===================== */
+/* ===================== RENDER ALERTS ===================== */
 function renderAlerts() {
   const visualAlerts = [];
   const photoAlerts = [];
@@ -1021,189 +1475,228 @@ function renderAlerts() {
   state.plants.forEach(p => {
     const ps = getPhotoStatus(p);
     const latest = getLatestPhotoLog(p);
-
-    if (p.status === 'Urgente' || p.status === 'Requiere atención') {
-      visualAlerts.push({ p, latest, ps });
-    }
-    if (ps.alert) {
-      photoAlerts.push({ p, latest, ps });
-    }
-    if (p.status === 'Info pendiente') {
-      pendingAlerts.push({ p, latest, ps });
-    }
+    if (p.status === 'Urgente' || p.status === 'Requiere atención') visualAlerts.push({ p, latest, reasons: getPlantActiveReasons(p) });
+    if (ps.alert) photoAlerts.push({ p, latest, ps });
+    if (p.status === 'Info pendiente') pendingAlerts.push({ p, latest, reasons: getPlantActiveReasons(p) });
   });
 
-  // Sort photo alerts: oldest photos first, then missing photos
   photoAlerts.sort((a, b) => b.ps.days - a.ps.days);
 
-  const badge = document.getElementById('alerts-badge');
-  const totalAlerts = photoAlerts.length;
-  badge.textContent = totalAlerts;
-  badge.style.display = totalAlerts > 0 ? 'inline-block' : 'none';
+  const count = photoAlerts.length;
+  const mbadge = document.getElementById('alerts-badge');
+  const dbadge = document.getElementById('desk-alert-count');
+  mbadge.textContent = count;
+  mbadge.style.display = count > 0 ? 'grid' : 'none';
+  dbadge.textContent = count;
+  dbadge.style.display = count > 0 ? 'inline-flex' : 'none';
 
-  const renderThumb = (latest) => latest
-    ? `<img class="agenda-thumb" src="${latest.photo}" alt="" />`
-    : `<div class="agenda-thumb">🪴</div>`;
+  const thumb = (latest) => latest
+    ? `<img class="alert-thumb" src="${latest.photo}" alt="" />`
+    : `<div class="alert-thumb"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/></svg></div>`;
 
-  document.getElementById('alerts-visual').innerHTML = visualAlerts.length ? visualAlerts.map(({ p, latest }) => `
-    <div class="agenda-item">
-      ${renderThumb(latest)}
-      <div class="agenda-info" onclick="openPlantDetail('${p.id}')" style="cursor:pointer;">
-        <strong>${escapeHTML(getDisplayName(p))}</strong>${p.nickname ? ` <small style="color:var(--muted);">(${escapeHTML(p.name)})</small>` : ''}<br />
-        <span class="tag ${p.status === 'Urgente' ? 'urgente' : 'atencion'}" style="display:inline-block; margin-top:3px;">${escapeHTML(p.status)}</span>
-        <div style="font-size:0.78rem; color:var(--muted); margin-top:3px;">${escapeHTML(latest?.note || p.notes || '')}</div>
+  document.getElementById('alerts-visual').innerHTML = visualAlerts.length ? visualAlerts.map(({ p, latest, reasons }) => `
+    <div class="alert-row">
+      ${thumb(latest)}
+      <div class="alert-info">
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <strong>${escapeHTML(getDisplayName(p))}</strong>
+          ${p.nickname ? `<span style="font-size:12px; color:var(--sage-10);">(${escapeHTML(p.name)})</span>` : ''}
+          <span class="rx-badge ${getStatusBadgeClass(p.status)}">${escapeHTML(p.status)}</span>
+        </div>
+        ${reasons.length
+          ? `<ul class="alert-reasons-list">${reasons.map(r => `<li>${escapeHTML(r)}</li>`).join('')}</ul>`
+          : `<div style="font-size:12.5px; color:var(--sage-11); margin-top:4px;">${escapeHTML(p.notes || 'Sin motivo especificado aún. Sube una foto para diagnosticar.')}</div>`}
       </div>
-      <button class="btn btn-primary btn-sm" onclick="openPlantDetail('${p.id}')">📸 Actualizar</button>
+      <button class="rx-btn rx-btn-surface rx-btn-sm" onclick="openPlantDetail('${p.id}')">Revisar</button>
     </div>
-  `).join('') : `<div class="panel-card" style="color:var(--ok);">✅ Ninguna planta reportada en estado urgente o en revisión.</div>`;
+  `).join('') : `<div class="rx-card" style="color:var(--jade-11);">Ninguna planta reportada con alertas visuales.</div>`;
 
   document.getElementById('alerts-photos').innerHTML = photoAlerts.length ? photoAlerts.map(({ p, latest, ps }) => `
-    <div class="agenda-item">
-      ${renderThumb(latest)}
-      <div class="agenda-info" onclick="openPlantDetail('${p.id}')" style="cursor:pointer;">
-        <strong>${escapeHTML(getDisplayName(p))}</strong>${p.nickname ? ` <small style="color:var(--muted);">(${escapeHTML(p.name)})</small>` : ''}<br />
-        <small style="color:var(--danger); font-weight:600;">${ps.label}</small> · <small style="color:var(--muted);">📍 ${escapeHTML(p.loc)}</small>
+    <div class="alert-row" style="align-items:center;">
+      ${thumb(latest)}
+      <div class="alert-info">
+        <strong>${escapeHTML(getDisplayName(p))}</strong>
+        ${p.nickname ? `<span style="font-size:12px; color:var(--sage-10);">(${escapeHTML(p.name)})</span>` : ''}
+        <div style="margin-top:3px; display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <span class="rx-badge ${ps.type === 'warn' ? 'rx-badge-red' : 'rx-badge-amber'}">${ps.label}</span>
+          <span style="font-size:12px; color:var(--sage-10);">${escapeHTML(p.loc)}</span>
+        </div>
       </div>
-      <button class="btn btn-warn btn-sm" onclick="openPlantDetail('${p.id}')">📸 Subir foto</button>
+      <button class="rx-btn rx-btn-soft rx-btn-sm" onclick="openPlantDetail('${p.id}')">Subir foto</button>
     </div>
-  `).join('') : `<div class="panel-card" style="color:var(--ok);">🎉 Todas tus plantas tienen foto reciente (menos de 30 días).</div>`;
+  `).join('') : `<div class="rx-card" style="color:var(--jade-11);">Todas tus plantas tienen foto de hace menos de 30 días.</div>`;
 
-  document.getElementById('alerts-pending').innerHTML = pendingAlerts.length ? pendingAlerts.map(({ p, latest }) => `
-    <div class="agenda-item">
-      ${renderThumb(latest)}
-      <div class="agenda-info" onclick="openPlantDetail('${p.id}')" style="cursor:pointer;">
-        <strong>${escapeHTML(getDisplayName(p))}</strong><br />
-        <small style="color:var(--muted);">${escapeHTML(p.notes || 'Falta foto para identificar.')}</small>
+  document.getElementById('alerts-pending').innerHTML = pendingAlerts.length ? pendingAlerts.map(({ p, latest, reasons }) => `
+    <div class="alert-row" style="align-items:center;">
+      ${thumb(latest)}
+      <div class="alert-info">
+        <strong>${escapeHTML(getDisplayName(p))}</strong>
+        <div style="font-size:12.5px; color:var(--sage-11); margin-top:2px;">${escapeHTML(reasons[0] || p.notes || 'Falta foto para identificar.')}</div>
       </div>
-      <button class="btn btn-secondary btn-sm" onclick="openPlantDetail('${p.id}')">📷 Completar</button>
+      <button class="rx-btn rx-btn-surface rx-btn-sm" onclick="openPlantDetail('${p.id}')">Completar</button>
     </div>
-  `).join('') : `<div class="panel-card" style="color:var(--ok);">✅ Todas las plantas están identificadas.</div>`;
+  `).join('') : `<div class="rx-card" style="color:var(--jade-11);">Todas las plantas están identificadas.</div>`;
 }
 
-/* ===================== PLANT DETAIL & LOGS ===================== */
-function openPlantDetail(id) {
+/* ===================== PLANT DETAIL DIALOG ===================== */
+function openPlantDetail(id, carriedPhoto = null) {
   const p = state.plants.find(x => x.id === id);
   if (!p) return;
   activePlantId = id;
-  pendingPhotoDataUrl = null;
-  selectedLogTags = new Set();
+  pendingPhotoDataUrl = carriedPhoto;
+  pendingAIResult = null;
+  selectedDiagnosticReasons = new Set();
 
   const photoLogs = (p.logs || []).filter(l => l.photo);
   const ps = getPhotoStatus(p);
   const hasNick = Boolean(p.nickname && p.nickname.trim());
-  const tagsList = ['Foto mensual', 'Poda', 'Cambio de luz', 'Floración', 'Plagas', 'Trasplante', 'Recuperación'];
+  const activeReasons = getPlantActiveReasons(p);
+  const needsReasonBox = (p.status === 'Requiere atención' || p.status === 'Urgente' || p.status === 'En observación');
 
   document.getElementById('detail-content').innerHTML = `
-    <div class="modal-header">
-      <div>
-        <h2 style="margin:0; font-size:1.22rem;">${escapeHTML(getDisplayName(p))}</h2>
-        ${hasNick ? `<div style="font-size:0.84rem; color:var(--primary); font-weight:600;">Oficial: ${escapeHTML(p.name)}</div>` : ''}
-        <div style="font-size:0.8rem; color:var(--muted); font-style:italic;">${escapeHTML(p.sci || '')}</div>
+    <div class="rx-dialog-header">
+      <div style="min-width:0;">
+        <h2 class="rx-dialog-title">${escapeHTML(getDisplayName(p))}</h2>
+        ${hasNick ? `<div style="font-size:12.5px; color:var(--jade-11); font-weight:500;">Oficial: ${escapeHTML(p.name)}</div>` : ''}
+        <div style="font-size:12px; color:var(--sage-10); font-style:italic;">${escapeHTML(p.sci || '')}</div>
       </div>
-      <div style="display:flex; gap:6px; align-items:center;">
-        <button class="btn btn-secondary btn-sm" onclick="quickRename('${p.id}')">🏷️ ${hasNick ? 'Cambiar apodo' : 'Poner nombre'}</button>
-        <button class="btn btn-secondary btn-sm" onclick="openEditPlantModal('${p.id}')">✏️</button>
-        <button class="close-btn" onclick="closeModal('detail-modal')">✕</button>
+      <div style="display:flex; gap:6px; flex-shrink:0;">
+        <button class="rx-btn rx-btn-surface rx-btn-sm" onclick="quickRename('${p.id}')">${hasNick ? 'Apodo' : '+ Apodo'}</button>
+        <button class="rx-btn rx-btn-surface rx-btn-sm" onclick="openEditPlantModal('${p.id}')">Editar</button>
+        <button class="rx-btn rx-btn-surface rx-btn-icon" onclick="closeModal('detail-modal')" aria-label="Cerrar">✕</button>
       </div>
     </div>
 
-    <div class="card-tags" style="margin-bottom:10px;">
-      <span class="tag">${getLightLabel(p.light)}</span>
-      <span class="tag">📍 ${escapeHTML(p.loc)}</span>
-      <span class="tag">${ps.label}</span>
+    <div class="plant-meta-row" style="margin-bottom:12px;">
+      <span class="rx-badge ${getStatusBadgeClass(p.status)}">${escapeHTML(p.status)}</span>
+      <span class="rx-badge rx-badge-sage">${getLightLabel(p.light)}</span>
+      <span class="rx-badge rx-badge-sage">${escapeHTML(p.loc)}</span>
+      <span class="rx-badge ${ps.type === 'ok' ? 'rx-badge-jade' : (ps.type === 'warn' ? 'rx-badge-red' : 'rx-badge-amber')}">${ps.label}</span>
     </div>
 
-    <div style="background:var(--surface-alt); padding:10px 12px; border-radius:12px; font-size:0.86rem; margin-bottom:12px;">
-      <strong>Referencia de cuidados y diagnóstico:</strong><br />${escapeHTML(p.notes || 'Sin notas registradas.')}
+    ${activeReasons.length ? `
+      <div class="rx-callout ${p.status === 'Urgente' ? 'rx-callout-red' : (p.status === 'Info pendiente' ? 'rx-callout-blue' : 'rx-callout-amber')}" style="margin-bottom:12px;">
+        <div class="rx-callout-body">
+          <strong>${p.status === 'Info pendiente' ? 'Qué falta completar:' : 'Por qué requiere atención actualmente:'}</strong>
+          <ul style="margin:4px 0 0; padding-left:18px; font-size:12.5px;">
+            ${activeReasons.map(r => `<li>${escapeHTML(r)}</li>`).join('')}
+          </ul>
+        </div>
+      </div>
+    ` : ''}
+
+    <div class="rx-callout rx-callout-sage" style="margin-bottom:12px;">
+      <div class="rx-callout-body">
+        <strong>Referencia de cuidados:</strong> ${escapeHTML(p.notes || 'Sin notas registradas.')}
+      </div>
     </div>
 
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
-      ${photoLogs.length >= 2 ? `<button class="btn btn-warn btn-sm" onclick="openCompareModal('${p.id}')">🔍 Comparar Antes y Después</button>` : ''}
-      <button class="btn btn-secondary btn-sm" onclick="copyPlantLink('${p.id}')">🔗 Enlace directo</button>
+      ${photoLogs.length >= 2 ? `<button class="rx-btn rx-btn-soft rx-btn-sm" onclick="openCompareModal('${p.id}')">Comparar Antes y Después</button>` : ''}
+      <button class="rx-btn rx-btn-surface rx-btn-sm" onclick="copyPlantLink('${p.id}')">Copiar enlace directo</button>
     </div>
 
-    <div style="border:1px solid var(--border); border-radius:14px; padding:12px; background:#fff;">
-      <h3 style="margin:0 0 8px; font-size:0.96rem;">📸 Subir foto y estado actual</h3>
-      <div class="photo-btns">
-        <label class="btn btn-primary" style="cursor:pointer;">
-          📸 Tomar foto
+    <!-- Photo Upload & Diagnosis Section -->
+    <div class="rx-card" style="background:var(--sage-2);">
+      <div style="font-size:14px; font-weight:600; margin-bottom:8px;">Subir nueva foto y diagnóstico</div>
+      <div class="rx-grid-2" style="margin-bottom:10px;">
+        <label class="rx-btn rx-btn-solid" style="cursor:pointer;">
+          Tomar foto
           <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handlePhotoPick(event)" />
         </label>
-        <label class="btn btn-secondary" style="cursor:pointer;">
-          🖼️ Galería
+        <label class="rx-btn rx-btn-surface" style="cursor:pointer;">
+          Elegir de galería
           <input type="file" accept="image/*" style="display:none;" onchange="handlePhotoPick(event)" />
         </label>
       </div>
-      <div id="photo-preview-wrap" style="display:none; margin:8px 0;">
-        <img id="photo-preview-img" style="width:100%; max-height:200px; object-fit:cover; border-radius:10px;" />
+
+      <div id="photo-preview-wrap" style="display:${carriedPhoto ? 'block' : 'none'}; margin-bottom:10px;">
+        <img id="photo-preview-img" src="${carriedPhoto || ''}" style="width:100%; max-height:220px; object-fit:cover; border-radius:var(--radius-3); border:1px solid var(--sage-6);" />
       </div>
 
-      <div class="form-row" style="margin-top:8px;">
-        <div class="form-group">
-          <label>Fecha</label>
-          <input type="date" id="log-date" class="form-control" value="${todayISO()}" />
+      <!-- AI Verification & Species Mismatch Output -->
+      <div id="ai-feedback-slot"></div>
+
+      <div class="rx-grid-2" style="margin-top:8px;">
+        <div class="rx-field">
+          <label class="rx-label">Fecha</label>
+          <input type="date" id="log-date" class="rx-input" value="${todayISO()}" />
         </div>
-        <div class="form-group">
-          <label>Estado visual</label>
-          <select id="log-status" class="form-control">
-            ${['Saludable','En observación','Requiere atención','Urgente','Info pendiente'].map(s => `<option value="${s}" ${p.status===s?'selected':''}>${s}</option>`).join('')}
+        <div class="rx-field">
+          <label class="rx-label">Estado observado en esta foto</label>
+          <select id="log-status" class="rx-select" onchange="onLogStatusChange()">
+            <option value="Saludable" selected>Saludable</option>
+            <option value="En observación">En observación</option>
+            <option value="Requiere atención">Requiere atención</option>
+            <option value="Urgente">Urgente</option>
+            <option value="Info pendiente">Info pendiente</option>
           </select>
         </div>
       </div>
 
-      <div class="form-group">
-        <label>Etiquetas (opcional)</label>
-        <div class="tag-picker">
-          ${tagsList.map(t => `<button type="button" class="tag-opt" onclick="toggleLogTag(this, '${t}')">${t}</button>`).join('')}
+      <!-- Specific Reasons Picker (always shown when attention/urgent/observation) -->
+      <div id="reasons-picker-wrap" class="rx-field" style="display:none;">
+        <label class="rx-label">Motivo específico (¿por qué requiere atención?)</label>
+        <div class="reason-chip-group" id="diag-chips">
+          ${DIAGNOSTIC_PRESETS.map(r => `<button type="button" class="reason-chip" onclick="toggleDiagReason(this, '${escapeHTML(r)}')">${escapeHTML(r)}</button>`).join('')}
         </div>
       </div>
 
-      <div class="form-group">
-        <label>Nota visual (opcional)</label>
-        <textarea id="log-note" class="form-control" placeholder="Ej. Sacó brotes nuevos, hojas más coloridas con el sol de mañana..."></textarea>
+      <div class="rx-field">
+        <label class="rx-label">Observación específica / acción recomendada</label>
+        <textarea id="log-note" class="rx-textarea" placeholder="Ej. Hojas firmes y brote nuevo; o describe exactamente qué síntoma ves..."></textarea>
       </div>
 
-      <button class="btn btn-primary" style="width:100%;" onclick="addPlantLog()">💾 Guardar foto / actualización</button>
+      <button id="save-log-btn" class="rx-btn rx-btn-solid" style="width:100%;" onclick="addPlantLog()">Guardar foto en historial</button>
     </div>
 
-    <div class="section-title">📖 Historial visual (${(p.logs||[]).length})</div>
+    <div class="section-heading">Historial visual (${(p.logs || []).length})</div>
     <div class="timeline">
       ${(p.logs || []).length ? [...p.logs].sort((a,b) => b.date.localeCompare(a.date)).map(l => `
-        <div class="log-entry">
+        <div class="log-card">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-            <strong>📅 ${l.date} · ${escapeHTML(l.status)}</strong>
-            <button class="btn btn-danger btn-sm" onclick="deleteLog('${p.id}', '${l.id}')">🗑️</button>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <strong>${l.date}</strong>
+              <span class="rx-badge ${getStatusBadgeClass(l.status)}">${escapeHTML(l.status)}</span>
+              ${l.aiVerified ? `<span class="rx-badge rx-badge-jade">IA verificada</span>` : ''}
+            </div>
+            <button class="rx-btn rx-btn-red rx-btn-sm" onclick="deleteLog('${p.id}', '${l.id}')">Borrar</button>
           </div>
-          ${l.tags && l.tags.length ? `<div class="card-tags" style="margin-top:4px;">${l.tags.map(t => `<span class="tag">${escapeHTML(t)}</span>`).join('')}</div>` : ''}
-          ${l.note ? `<p style="margin:6px 0 0; font-size:0.86rem;">${escapeHTML(l.note)}</p>` : ''}
+          ${l.reasons && l.reasons.length ? `
+            <ul style="margin:6px 0 0; padding-left:18px; font-size:12.5px; color:var(--sage-12);">
+              ${l.reasons.map(r => `<li>${escapeHTML(r)}</li>`).join('')}
+            </ul>
+          ` : ''}
+          ${l.note ? `<p style="margin:6px 0 0; font-size:12.5px; color:var(--sage-11);">${escapeHTML(l.note)}</p>` : ''}
           ${l.photo ? `<img src="${l.photo}" alt="Foto ${l.date}" />` : ''}
         </div>
-      `).join('') : `<p style="color:var(--muted); font-size:0.85rem;">Aún no hay fotos en el historial. ¡Sube la primera arriba!</p>`}
+      `).join('') : `<div style="font-size:13px; color:var(--sage-10);">Aún no hay fotos guardadas para esta planta.</div>`}
     </div>
 
-    <div style="margin-top:18px; text-align:right;">
-      <button class="btn btn-danger btn-sm" onclick="deletePlant('${p.id}')">Eliminar planta</button>
+    <div class="divider"></div>
+    <div style="text-align:right;">
+      <button class="rx-btn rx-btn-red rx-btn-sm" onclick="deletePlant('${p.id}')">Eliminar ficha</button>
     </div>
   `;
 
   openModal('detail-modal');
+  if (carriedPhoto) runPhotoAnalysis();
 }
 
-async function quickRename(id) {
-  const p = state.plants.find(x => x.id === id);
-  if (!p) return;
-  const val = prompt(`Nombre personalizado para "${p.name}" (déjalo vacío para quitar el apodo):`, p.nickname || '');
-  if (val === null) return;
-  p.nickname = val.trim();
-  await saveLocalState();
-  renderPlants();
-  openPlantDetail(id);
-  showToast(p.nickname ? `🏷️ Ahora se llama "${p.nickname}"` : 'Apodo eliminado');
+function onLogStatusChange() {
+  const st = document.getElementById('log-status').value;
+  const show = (st === 'Requiere atención' || st === 'Urgente' || st === 'En observación');
+  document.getElementById('reasons-picker-wrap').style.display = show ? 'block' : 'none';
 }
 
-function toggleLogTag(btn, tag) {
-  if (selectedLogTags.has(tag)) { selectedLogTags.delete(tag); btn.classList.remove('selected'); }
-  else { selectedLogTags.add(tag); btn.classList.add('selected'); }
+function toggleDiagReason(btn, reason) {
+  if (selectedDiagnosticReasons.has(reason)) {
+    selectedDiagnosticReasons.delete(reason);
+    btn.classList.remove('selected');
+  } else {
+    selectedDiagnosticReasons.add(reason);
+    btn.classList.add('selected');
+  }
 }
 
 async function handlePhotoPick(event) {
@@ -1211,42 +1704,148 @@ async function handlePhotoPick(event) {
   if (!file) return;
   showToast('Optimizando foto...');
   try {
-    pendingPhotoDataUrl = await compressImage(file, 800, 0.72);
+    pendingPhotoDataUrl = await compressImage(file, 900, 0.76);
     document.getElementById('photo-preview-img').src = pendingPhotoDataUrl;
     document.getElementById('photo-preview-wrap').style.display = 'block';
-    showToast('Foto lista para guardar');
+    await runPhotoAnalysis();
   } catch {
     showToast('No se pudo procesar la imagen');
   }
 }
 
+async function runPhotoAnalysis() {
+  const slot = document.getElementById('ai-feedback-slot');
+  const p = state.plants.find(x => x.id === activePlantId);
+  if (!p || !pendingPhotoDataUrl) return;
+
+  if (!getGeminiKey()) {
+    slot.innerHTML = `
+      <div class="rx-callout rx-callout-blue" style="margin-bottom:10px;">
+        <div class="rx-callout-body">
+          <strong>Verificación automática de especie desactivada.</strong>
+          Para que la app detecte si subiste otra planta por error y te diga exactamente por qué necesita atención, agrega tu clave gratuita de Gemini en <strong>Nube e IA</strong>.
+          <div style="margin-top:6px;">
+            <button type="button" class="rx-btn rx-btn-surface rx-btn-sm" onclick="closeModal('detail-modal'); switchView('cloud');">Configurar IA gratis</button>
+          </div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  slot.innerHTML = `<div class="ai-loading"><div class="spinner"></div><span>Verificando especie y analizando estado visual de <strong>${escapeHTML(p.name)}</strong>...</span></div>`;
+
+  try {
+    const res = await analyzePhotoWithAI(p, pendingPhotoDataUrl);
+    pendingAIResult = res;
+
+    if (res.matches_species === false || res.is_plant === false) {
+      const suggestedPlant = findMatchingPlantInInventory(res.detected_name, res.detected_scientific, p.id);
+      slot.innerHTML = `
+        <div class="rx-callout rx-callout-red" style="margin-bottom:12px;">
+          <div class="rx-callout-body">
+            <strong style="font-size:13.5px;">Alerta: Esta foto no corresponde a ${escapeHTML(p.name)}</strong>
+            <div style="margin-top:4px;">
+              Lo que aparece en la foto parece ser: <strong>${escapeHTML(res.detected_name || 'otra especie / no es una planta')}</strong>${res.detected_scientific ? ` <em>(${escapeHTML(res.detected_scientific)})</em>` : ''}.
+              ${res.mismatch_explanation ? `<br />${escapeHTML(res.mismatch_explanation)}` : ''}
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+              <button type="button" class="rx-btn rx-btn-red-solid rx-btn-sm" onclick="discardPendingPhoto()">Descartar foto</button>
+              ${suggestedPlant ? `<button type="button" class="rx-btn rx-btn-surface rx-btn-sm" onclick="movePhotoToPlant('${suggestedPlant.id}')">Mover a ficha de ${escapeHTML(getDisplayName(suggestedPlant))}</button>` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+      showToast('Alerta: la foto no coincide con esta planta');
+      return;
+    }
+
+    // Species matched! Apply specific diagnosis automatically
+    const st = res.suggested_status || 'Saludable';
+    document.getElementById('log-status').value = st;
+    onLogStatusChange();
+
+    const reasons = Array.isArray(res.specific_reasons) ? res.specific_reasons : [];
+    selectedDiagnosticReasons = new Set(reasons);
+
+    if (res.recommended_action) {
+      document.getElementById('log-note').value = res.recommended_action;
+    }
+
+    const calloutTone = st === 'Urgente' ? 'rx-callout-red' : (st === 'Saludable' ? 'rx-callout-jade' : 'rx-callout-amber');
+    slot.innerHTML = `
+      <div class="rx-callout ${calloutTone}" style="margin-bottom:12px;">
+        <div class="rx-callout-body">
+          <strong>Especie confirmada (${escapeHTML(res.detected_name || p.name)}) · Estado sugerido: ${escapeHTML(st)}</strong>
+          ${reasons.length ? `<ul style="margin:5px 0 0; padding-left:18px; font-size:12.5px;">${reasons.map(r => `<li>${escapeHTML(r)}</li>`).join('')}</ul>` : ''}
+          ${res.recommended_action ? `<div style="margin-top:5px; font-size:12.5px;"><strong>Acción recomendada:</strong> ${escapeHTML(res.recommended_action)}</div>` : ''}
+        </div>
+      </div>
+    `;
+  } catch (err) {
+    slot.innerHTML = `
+      <div class="rx-callout rx-callout-amber" style="margin-bottom:10px;">
+        <div class="rx-callout-body">
+          No se pudo completar el análisis automático (${escapeHTML(err.message)}). Puedes seleccionar el estado y el motivo manualmente abajo.
+        </div>
+      </div>
+    `;
+  }
+}
+
+function discardPendingPhoto() {
+  pendingPhotoDataUrl = null;
+  pendingAIResult = null;
+  document.getElementById('photo-preview-wrap').style.display = 'none';
+  document.getElementById('photo-preview-img').src = '';
+  document.getElementById('ai-feedback-slot').innerHTML = '';
+  showToast('Foto descartada');
+}
+
+function movePhotoToPlant(targetPlantId) {
+  const photo = pendingPhotoDataUrl;
+  openPlantDetail(targetPlantId, photo);
+  showToast('Foto movida a la ficha correcta');
+}
+
 async function addPlantLog() {
   const p = state.plants.find(x => x.id === activePlantId);
   if (!p) return;
+
+  if (pendingAIResult && (pendingAIResult.matches_species === false || pendingAIResult.is_plant === false)) {
+    const proceed = confirm(`La IA detectó que esta foto parece ser de "${pendingAIResult.detected_name}" y NO de "${p.name}". ¿Seguro que quieres guardarla en esta ficha de todos modos?`);
+    if (!proceed) return;
+  }
+
   const date = document.getElementById('log-date').value || todayISO();
   const status = document.getElementById('log-status').value;
   const note = document.getElementById('log-note').value.trim();
-  const tags = Array.from(selectedLogTags);
+  const reasons = Array.from(selectedDiagnosticReasons);
 
-  if (!pendingPhotoDataUrl && !note && !tags.length) {
-    return showToast('Agrega al menos una foto, nota o etiqueta');
+  if ((status === 'Requiere atención' || status === 'Urgente') && !reasons.length && !note) {
+    return showToast('Selecciona o escribe el motivo específico de por qué necesita atención');
+  }
+  if (!pendingPhotoDataUrl && !note && !reasons.length) {
+    return showToast('Agrega al menos una foto o una observación');
   }
 
   p.status = status;
+  p.attentionReasons = (status === 'Saludable') ? [] : (reasons.length ? reasons : (note ? [note] : []));
   p.logs = p.logs || [];
   p.logs.push({
     id: 'log_' + Date.now(),
     date,
     status,
+    reasons,
     note,
-    tags,
-    photo: pendingPhotoDataUrl || null
+    photo: pendingPhotoDataUrl || null,
+    aiVerified: Boolean(pendingAIResult && pendingAIResult.matches_species === true)
   });
 
   await saveLocalState();
   renderPlants();
   openPlantDetail(p.id);
-  showToast('✅ Historial actualizado');
+  showToast('Foto y diagnóstico guardados');
 }
 
 async function deleteLog(plantId, logId) {
@@ -1259,6 +1858,18 @@ async function deleteLog(plantId, logId) {
   openPlantDetail(plantId);
 }
 
+async function quickRename(id) {
+  const p = state.plants.find(x => x.id === id);
+  if (!p) return;
+  const val = prompt(`Nombre personalizado para "${p.name}" (déjalo vacío para quitar el apodo):`, p.nickname || '');
+  if (val === null) return;
+  p.nickname = val.trim();
+  await saveLocalState();
+  renderPlants();
+  openPlantDetail(id);
+  showToast(p.nickname ? `Guardado como "${p.nickname}"` : 'Apodo eliminado');
+}
+
 /* ===================== BEFORE / AFTER COMPARATOR ===================== */
 let compareMode = 'slider';
 function openCompareModal(plantId) {
@@ -1266,7 +1877,6 @@ function openCompareModal(plantId) {
   if (!p) return;
   const photos = (p.logs || []).filter(l => l.photo).sort((a, b) => a.date.localeCompare(b.date));
   if (photos.length < 2) return showToast('Necesitas al menos 2 fotos para comparar');
-
   window._cmpPhotos = photos;
   window._cmpA = 0;
   window._cmpB = photos.length - 1;
@@ -1279,36 +1889,35 @@ function renderCompareModal(plantName) {
   const a = photos[window._cmpA];
   const b = photos[window._cmpB];
   const diff = Math.abs(daysBetween(a.date, b.date));
-
   const opts = (sel) => photos.map((ph, i) => `<option value="${i}" ${i===sel?'selected':''}>${ph.date} (${escapeHTML(ph.status)})</option>`).join('');
 
   document.getElementById('compare-content').innerHTML = `
-    <div class="modal-header">
+    <div class="rx-dialog-header">
       <div>
-        <h2 style="margin:0; font-size:1.1rem;">🔍 Antes y Después: ${escapeHTML(plantName)}</h2>
-        <small style="color:var(--muted);">${diff} días de diferencia</small>
+        <h2 class="rx-dialog-title">Antes y Después · ${escapeHTML(plantName)}</h2>
+        <div style="font-size:12px; color:var(--sage-10);">${diff} días de diferencia</div>
       </div>
-      <button class="close-btn" onclick="closeModal('compare-modal')">✕</button>
+      <button class="rx-btn rx-btn-surface rx-btn-icon" onclick="closeModal('compare-modal')">✕</button>
     </div>
 
-    <div class="form-row" style="margin-bottom:10px;">
-      <div class="form-group">
-        <label>Antes (Izquierda)</label>
-        <select class="form-control" onchange="window._cmpA=Number(this.value); renderCompareModal('${escapeHTML(plantName)}')">${opts(window._cmpA)}</select>
+    <div class="rx-grid-2" style="margin-bottom:10px;">
+      <div class="rx-field">
+        <label class="rx-label">Antes</label>
+        <select class="rx-select" onchange="window._cmpA=Number(this.value); renderCompareModal('${escapeHTML(plantName)}')">${opts(window._cmpA)}</select>
       </div>
-      <div class="form-group">
-        <label>Después (Derecha)</label>
-        <select class="form-control" onchange="window._cmpB=Number(this.value); renderCompareModal('${escapeHTML(plantName)}')">${opts(window._cmpB)}</select>
+      <div class="rx-field">
+        <label class="rx-label">Después</label>
+        <select class="rx-select" onchange="window._cmpB=Number(this.value); renderCompareModal('${escapeHTML(plantName)}')">${opts(window._cmpB)}</select>
       </div>
     </div>
 
-    <div style="display:flex; gap:8px; margin-bottom:10px;">
-      <button class="btn ${compareMode==='slider'?'btn-primary':'btn-secondary'} btn-sm" onclick="compareMode='slider'; renderCompareModal('${escapeHTML(plantName)}')">↔️ Deslizador</button>
-      <button class="btn ${compareMode==='side'?'btn-primary':'btn-secondary'} btn-sm" onclick="compareMode='side'; renderCompareModal('${escapeHTML(plantName)}')">🖼️ Lado a lado</button>
+    <div style="display:flex; gap:6px; margin-bottom:10px;">
+      <button class="rx-btn ${compareMode==='slider'?'rx-btn-solid':'rx-btn-surface'} rx-btn-sm" onclick="compareMode='slider'; renderCompareModal('${escapeHTML(plantName)}')">Deslizador</button>
+      <button class="rx-btn ${compareMode==='side'?'rx-btn-solid':'rx-btn-surface'} rx-btn-sm" onclick="compareMode='side'; renderCompareModal('${escapeHTML(plantName)}')">Lado a lado</button>
     </div>
 
     ${compareMode === 'slider' ? `
-      <div class="compare-slider-wrap" id="cmp-box">
+      <div class="compare-slider-wrap">
         <img src="${a.photo}" alt="Antes" />
         <div class="compare-after-clip" id="cmp-clip" style="clip-path: inset(0 0 0 50%);">
           <img src="${b.photo}" alt="Después" />
@@ -1316,19 +1925,19 @@ function renderCompareModal(plantName) {
         <div class="compare-divider" id="cmp-div" style="left:50%;"><div class="compare-handle">↔</div></div>
       </div>
       <input type="range" min="0" max="100" value="50" style="width:100%; margin-top:10px;" oninput="updateSliderPos(this.value)" />
-      <div style="display:flex; justify-content:space-between; font-size:0.8rem; color:var(--muted);">
-        <span>⬅️ ${a.date} (${escapeHTML(a.status)})</span>
-        <span>${b.date} (${escapeHTML(b.status)}) ➡️</span>
+      <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--sage-11);">
+        <span>${a.date} (${escapeHTML(a.status)})</span>
+        <span>${b.date} (${escapeHTML(b.status)})</span>
       </div>
     ` : `
       <div class="compare-side">
         <div>
           <img src="${a.photo}" alt="Antes" />
-          <div style="font-size:0.78rem; margin-top:4px;"><strong>${a.date}</strong> · ${escapeHTML(a.status)}</div>
+          <div style="font-size:12px; margin-top:4px;"><strong>${a.date}</strong> · ${escapeHTML(a.status)}</div>
         </div>
         <div>
           <img src="${b.photo}" alt="Después" />
-          <div style="font-size:0.78rem; margin-top:4px;"><strong>${b.date}</strong> · ${escapeHTML(b.status)}</div>
+          <div style="font-size:12px; margin-top:4px;"><strong>${b.date}</strong> · ${escapeHTML(b.status)}</div>
         </div>
       </div>
     `}
@@ -1344,7 +1953,7 @@ function updateSliderPos(val) {
 
 /* ===================== NEW / EDIT PLANT ===================== */
 function openNewPlantModal() {
-  document.getElementById('form-title').textContent = '➕ Nueva planta';
+  document.getElementById('form-title').textContent = 'Nueva planta';
   document.getElementById('plant-form').reset();
   document.getElementById('f-id').value = '';
   openModal('form-modal');
@@ -1354,7 +1963,7 @@ function openEditPlantModal(id) {
   const p = state.plants.find(x => x.id === id);
   if (!p) return;
   closeModal('detail-modal');
-  document.getElementById('form-title').textContent = '✏️ Editar planta';
+  document.getElementById('form-title').textContent = 'Editar planta';
   document.getElementById('f-id').value = p.id;
   document.getElementById('f-nickname').value = p.nickname || '';
   document.getElementById('f-name').value = p.name;
@@ -1362,6 +1971,7 @@ function openEditPlantModal(id) {
   document.getElementById('f-light').value = p.light;
   document.getElementById('f-loc').value = p.loc;
   document.getElementById('f-status').value = p.status;
+  document.getElementById('f-reason').value = (p.attentionReasons || []).join('; ');
   document.getElementById('f-notes').value = p.notes || '';
   openModal('form-modal');
 }
@@ -1369,6 +1979,8 @@ function openEditPlantModal(id) {
 async function savePlantForm(e) {
   e.preventDefault();
   const id = document.getElementById('f-id').value;
+  const reasonRaw = document.getElementById('f-reason').value.trim();
+  const attentionReasons = reasonRaw ? reasonRaw.split(';').map(s => s.trim()).filter(Boolean) : [];
   const payload = {
     nickname: document.getElementById('f-nickname').value.trim(),
     name: document.getElementById('f-name').value.trim(),
@@ -1376,6 +1988,7 @@ async function savePlantForm(e) {
     light: document.getElementById('f-light').value,
     loc: document.getElementById('f-loc').value,
     status: document.getElementById('f-status').value,
+    attentionReasons,
     notes: document.getElementById('f-notes').value.trim()
   };
 
@@ -1383,16 +1996,12 @@ async function savePlantForm(e) {
     const idx = state.plants.findIndex(x => x.id === id);
     if (idx !== -1) state.plants[idx] = { ...state.plants[idx], ...payload };
   } else {
-    state.plants.unshift({
-      id: 'planta_' + Date.now(),
-      ...payload,
-      logs: []
-    });
+    state.plants.unshift({ id: 'planta_' + Date.now(), ...payload, logs: [] });
   }
   await saveLocalState();
   closeModal('form-modal');
   renderPlants();
-  showToast('🌿 Planta guardada');
+  showToast('Planta guardada');
 }
 
 async function deletePlant(id) {
@@ -1404,7 +2013,7 @@ async function deletePlant(id) {
   showToast('Planta eliminada');
 }
 
-/* ===================== SUPABASE REAL-TIME SYNC ===================== */
+/* ===================== SUPABASE SYNC ===================== */
 function getSupabaseConfig() {
   try {
     const raw = localStorage.getItem('balcon_sb_cfg');
@@ -1419,7 +2028,7 @@ function loadSupabaseInputs() {
   document.getElementById('sb-url').value = cfg?.url || '';
   document.getElementById('sb-key').value = cfg?.key || '';
   document.getElementById('sb-room').value = cfg?.room || 'balcon-principal';
-  document.getElementById('sb-status').textContent = cfg ? `✅ Conectado al código "${cfg.room}"` : 'Modo local (sin nube configurada).';
+  document.getElementById('sb-status').textContent = cfg ? `Conectado al código "${cfg.room}".` : 'Modo local (sin nube configurada).';
 }
 
 async function saveSupabaseConfig() {
@@ -1436,7 +2045,7 @@ function disconnectSupabase() {
   localStorage.removeItem('balcon_sb_cfg');
   loadSupabaseInputs();
   renderPlants();
-  showToast('Nube desconectada (modo local)');
+  showToast('Nube desconectada');
 }
 
 async function pushToSupabase() {
@@ -1451,28 +2060,19 @@ async function pushToSupabase() {
         'Content-Type': 'application/json',
         'Prefer': 'resolution=merge-duplicates'
       },
-      body: JSON.stringify({
-        room_id: cfg.room,
-        payload: state,
-        updated_at: new Date().toISOString()
-      })
+      body: JSON.stringify({ room_id: cfg.room, payload: state, updated_at: new Date().toISOString() })
     });
-  } catch (e) {
-    console.warn('Error subiendo a Supabase:', e);
-  }
+  } catch (e) { console.warn('Supabase push error:', e); }
 }
 
 async function syncNow(notify = false) {
   const cfg = getSupabaseConfig();
-  if (!cfg) {
-    if (notify) showToast('Configura Supabase primero');
-    return;
-  }
+  if (!cfg) { if (notify) showToast('Configura Supabase primero'); return; }
   try {
     const res = await fetch(`${cfg.url}/rest/v1/balcon_sync?room_id=eq.${encodeURIComponent(cfg.room)}&select=payload`, {
       headers: { 'apikey': cfg.key, 'Authorization': `Bearer ${cfg.key}` }
     });
-    if (!res.ok) throw new Error('Error HTTP ' + res.status);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
     const rows = await res.json();
     if (rows.length && rows[0].payload) {
       const remote = rows[0].payload;
@@ -1480,33 +2080,33 @@ async function syncNow(notify = false) {
         state = remote;
         await saveLocalState(false);
         renderPlants();
-        if (notify) showToast('☁️ Datos descargados de la nube');
+        if (notify) showToast('Datos descargados de la nube');
       } else {
         await pushToSupabase();
-        if (notify) showToast('☁️ Datos sincronizados con la nube');
+        if (notify) showToast('Datos sincronizados');
       }
     } else {
       await pushToSupabase();
-      if (notify) showToast('☁️ Balcón inicial subido a la nube');
+      if (notify) showToast('Balcón inicial subido a la nube');
     }
-    document.getElementById('sb-status').textContent = `✅ Sincronizado (${new Date().toLocaleTimeString()}) · Código: ${cfg.room}`;
-  } catch (e) {
-    document.getElementById('sb-status').textContent = '⚠️ Error al conectar con Supabase. Revisa URL, Key y que hayas ejecutado supabase_setup.sql.';
-    if (notify) showToast('Error al sincronizar con Supabase');
+    document.getElementById('sb-status').textContent = `Sincronizado (${new Date().toLocaleTimeString()}) · Código: ${cfg.room}`;
+  } catch {
+    document.getElementById('sb-status').textContent = 'Error al conectar con Supabase. Revisa URL, Key y supabase_setup.sql.';
+    if (notify) showToast('Error al sincronizar');
   }
 }
 
 function copyShareConfigLink() {
   const cfg = getSupabaseConfig();
-  if (!cfg) return showToast('Primero guarda tu conexión de Supabase');
+  if (!cfg) return showToast('Guarda primero tu conexión de Supabase');
   const encoded = btoa(JSON.stringify(cfg));
   const link = `${location.origin}${location.pathname}#sync=${encoded}`;
-  navigator.clipboard?.writeText(link).then(() => showToast('📤 Enlace de invitación copiado'));
+  navigator.clipboard?.writeText(link).then(() => showToast('Enlace de invitación copiado'));
 }
 
 function copyPlantLink(id) {
   const link = `${location.origin}${location.pathname}?planta=${encodeURIComponent(id)}`;
-  navigator.clipboard?.writeText(link).then(() => showToast('🔗 Enlace directo de la planta copiado'));
+  navigator.clipboard?.writeText(link).then(() => showToast('Enlace directo copiado'));
 }
 
 /* ===================== EXPORT / IMPORT JSON ===================== */
@@ -1516,7 +2116,7 @@ function exportJSON() {
   a.href = URL.createObjectURL(blob);
   a.download = `respaldo_balcon_${todayISO()}.json`;
   a.click();
-  showToast('⬇️ Respaldo JSON descargado');
+  showToast('Respaldo JSON descargado');
 }
 
 function importJSON(e) {
@@ -1530,28 +2130,25 @@ function importJSON(e) {
       state = parsed;
       await saveLocalState();
       renderPlants();
-      showToast('✅ Respaldo importado con éxito');
-    } catch {
-      showToast('Archivo JSON no válido');
-    }
+      showToast('Respaldo importado');
+    } catch { showToast('Archivo JSON no válido'); }
   };
   reader.readAsText(file);
 }
 
-/* ===================== UI NAVIGATION & MODALS ===================== */
+/* ===================== NAVIGATION & MODALS ===================== */
 function switchView(v) {
-  currentView = v;
   document.querySelectorAll('.view').forEach(el => el.classList.toggle('active', el.id === 'view-' + v));
   document.querySelectorAll('[data-view]').forEach(btn => btn.classList.toggle('active', btn.dataset.view === v));
   if (v === 'alerts') renderAlerts();
-  if (v === 'cloud') loadSupabaseInputs();
+  if (v === 'cloud') { loadSupabaseInputs(); loadAIInputs(); }
 }
 function openModal(id) { document.getElementById(id).classList.add('open'); }
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 
-/* ===================== PWA MANIFEST & ICON ===================== */
+/* ===================== PWA MANIFEST ===================== */
 function setupPWA() {
-  const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180"><rect width="180" height="180" rx="40" fill="#1f4d36"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-size="96">🌿</text></svg>`;
+  const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180"><rect width="180" height="180" rx="40" fill="#29a383"/><path d="M90 135c-28 0-46-22-46-48 0-24 18-42 52-46 18-2 28-8 38-18 6 12 10 24 10 44 0 38-24 68-54 68Z" fill="#fff" opacity="0.95"/></svg>`;
   const iconUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgIcon)));
   document.getElementById('apple-icon').href = iconUrl;
   const manifest = {
@@ -1559,32 +2156,37 @@ function setupPWA() {
     short_name: 'Mi Balcón',
     start_url: '.',
     display: 'standalone',
-    background_color: '#f4f7f2',
-    theme_color: '#1f4d36',
+    background_color: '#f7f9f8',
+    theme_color: '#29a383',
     icons: [{ src: iconUrl, sizes: '180x180', type: 'image/svg+xml' }]
   };
-  const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
-  document.getElementById('dynamic-manifest').href = URL.createObjectURL(blob);
+  document.getElementById('dynamic-manifest').href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/json' }));
 }
 
 /* ===================== INIT ===================== */
 async function init() {
   setupPWA();
 
-  // Check if opened with #sync= invite link
   if (location.hash.startsWith('#sync=')) {
     try {
       const cfg = JSON.parse(atob(location.hash.slice(6)));
       if (cfg.url && cfg.key && cfg.room) {
         localStorage.setItem('balcon_sb_cfg', JSON.stringify(cfg));
         history.replaceState(null, '', location.pathname + location.search);
-        showToast(`☁️ Conectado al balcón "${cfg.room}"`);
+        showToast(`Conectado al balcón "${cfg.room}"`);
       }
     } catch {}
   }
 
   const saved = await loadLocalState();
   if (saved && Array.isArray(saved.plants) && saved.plants.length) {
+    // Merge missing attentionReasons on upgrade from v2
+    const defaultMap = new Map(INITIAL_PLANTS.map(x => [x.id, x]));
+    saved.plants.forEach(p => {
+      if (!Array.isArray(p.attentionReasons)) {
+        p.attentionReasons = defaultMap.get(p.id)?.attentionReasons || [];
+      }
+    });
     state = saved;
   } else {
     state.plants = createInitialPlants();
@@ -1592,6 +2194,7 @@ async function init() {
   }
 
   loadSupabaseInputs();
+  loadAIInputs();
   renderPlants();
   fetchWeather();
 
@@ -1600,9 +2203,7 @@ async function init() {
     setInterval(() => syncNow(false), 25000);
   }
 
-  // Deep link for QR / direct plant link (?planta=id)
-  const params = new URLSearchParams(location.search);
-  const plantParam = params.get('planta');
+  const plantParam = new URLSearchParams(location.search).get('planta');
   if (plantParam) openPlantDetail(plantParam);
 }
 
