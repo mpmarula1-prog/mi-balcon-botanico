@@ -957,7 +957,7 @@
 
     <!-- Install Guide -->
     <div class="rx-card">
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;"><h2 style="margin:0; font-size:15px; font-weight:600;">Instalar en el celular</h2><span class="rx-badge rx-badge-sage">v5.1</span></div>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;"><h2 style="margin:0; font-size:15px; font-weight:600;">Instalar en el celular</h2><span class="rx-badge rx-badge-sage">v5.2</span></div>
       <ul style="margin:0; padding-left:18px; font-size:13px; color:var(--sage-11); line-height:1.6;">
         <li><strong>iPhone (Safari):</strong> Toca <em>Compartir</em> → <em>Agregar a inicio</em>.</li>
         <li><strong>Android (Chrome):</strong> Menú ⋮ → <em>Agregar a la pantalla principal</em>.</li>
@@ -3466,12 +3466,166 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 18000) {
   }
 }
 
+const SB_PHOTO_REF_PREFIX = '__sb_ref__:';
+
+function isPhotoRef(val) {
+  return typeof val === 'string' && val.startsWith(SB_PHOTO_REF_PREFIX);
+}
+
+function getPhotoRefKey(room, logId) {
+  return `${room}:img:${logId}`;
+}
+
+function normalizePlantsForCompare(plants = []) {
+  return plants.map(p => ({
+    ...p,
+    logs: (p.logs || []).map(l => ({
+      ...l,
+      photo: l.photo ? (isPhotoRef(l.photo) ? l.photo : (SB_PHOTO_REF_PREFIX + l.id)) : null
+    }))
+  }));
+}
+
+async function fetchExistingPhotoKeys(cfg) {
+  const existing = new Set();
+  try {
+    const res = await fetchWithTimeout(
+      `${cfg.url}/rest/v1/balcon_sync?room_id=like.${encodeURIComponent(cfg.room + ':img:*')}&select=room_id`,
+      { headers: { 'apikey': cfg.key, 'Authorization': `Bearer ${cfg.key}` } },
+      15000
+    );
+    if (res.ok) {
+      const rows = await res.json();
+      for (const r of rows) {
+        if (r && r.room_id) existing.add(r.room_id);
+      }
+    }
+  } catch (e) {
+    console.warn('Could not list existing photo keys:', e);
+  }
+  return existing;
+}
+
+async function hydrateRemotePhotos(remote, local, cfg) {
+  if (!remote || !Array.isArray(remote.plants)) return;
+  const localPhotos = new Map();
+  for (const p of (local?.plants || [])) {
+    for (const l of (p.logs || [])) {
+      if (l.photo && !isPhotoRef(l.photo)) {
+        localPhotos.set(l.id, l.photo);
+      }
+    }
+  }
+
+  const missing = [];
+  for (const p of remote.plants) {
+    for (const l of (p.logs || [])) {
+      if (isPhotoRef(l.photo)) {
+        const refId = l.photo.slice(SB_PHOTO_REF_PREFIX.length);
+        if (localPhotos.has(refId)) {
+          l.photo = localPhotos.get(refId);
+        } else {
+          missing.push({ log: l, refId });
+        }
+      }
+    }
+  }
+
+  if (!missing.length) return;
+  const stEl = document.getElementById('sb-status');
+  for (let i = 0; i < missing.length; i++) {
+    const { log, refId } = missing[i];
+    if (stEl) stEl.textContent = `Descargando foto ${i + 1} de ${missing.length}...`;
+    try {
+      const key = getPhotoRefKey(cfg.room, refId);
+      const res = await fetchWithTimeout(
+        `${cfg.url}/rest/v1/balcon_sync?room_id=eq.${encodeURIComponent(key)}&select=payload`,
+        { headers: { 'apikey': cfg.key, 'Authorization': `Bearer ${cfg.key}` } },
+        15000
+      );
+      if (res.ok) {
+        const rows = await res.json();
+        if (rows.length && rows[0].payload && rows[0].payload.photo) {
+          log.photo = rows[0].payload.photo;
+        }
+      }
+    } catch (e) {
+      console.warn('Error hydrating photo', refId, e);
+    }
+  }
+}
+
 async function pushToSupabase() {
   const cfg = getSupabaseConfig();
   if (!cfg) return { ok: false, error: 'Sin configuración de Supabase' };
+  const stEl = document.getElementById('sb-status');
+
   try {
-    const bodyStr = JSON.stringify({ room_id: cfg.room, payload: state, updated_at: new Date().toISOString() });
-    const sizeMB = (bodyStr.length / (1024 * 1024)).toFixed(2);
+    // 1. Collect all real data-URL photos in current state
+    const photosToCheck = [];
+    for (const p of (state.plants || [])) {
+      for (const l of (p.logs || [])) {
+        if (l.photo && !isPhotoRef(l.photo)) {
+          photosToCheck.push({ logId: l.id, dataUrl: l.photo });
+        }
+      }
+    }
+
+    // 2. Check which photos are already stored as individual rows in Supabase
+    const existingKeys = await fetchExistingPhotoKeys(cfg);
+    const toUpload = photosToCheck.filter(item => !existingKeys.has(getPhotoRefKey(cfg.room, item.logId)));
+    const uploadedKeys = new Set(existingKeys);
+
+    // 3. Upload only new photos one by one (~50-250 KB each, avoids PostgreSQL 57014 statement timeout)
+    for (let i = 0; i < toUpload.length; i++) {
+      const item = toUpload[i];
+      const key = getPhotoRefKey(cfg.room, item.logId);
+      if (stEl) stEl.textContent = `Subiendo foto nueva ${i + 1} de ${toUpload.length}...`;
+      const pRes = await fetchWithTimeout(`${cfg.url}/rest/v1/balcon_sync`, {
+        method: 'POST',
+        headers: {
+          'apikey': cfg.key,
+          'Authorization': `Bearer ${cfg.key}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'resolution=merge-duplicates'
+        },
+        body: JSON.stringify({
+          room_id: key,
+          payload: { photo: item.dataUrl },
+          updated_at: new Date().toISOString()
+        })
+      }, 20000);
+      if (!pRes.ok) {
+        const errTxt = await pRes.text().catch(() => '');
+        const msg = `Error al subir foto ${i + 1}/${toUpload.length} (HTTP ${pRes.status}): ${errTxt.slice(0, 100)}`;
+        if (stEl) stEl.textContent = msg;
+        return { ok: false, error: msg };
+      }
+      uploadedKeys.add(key);
+    }
+
+    // 4. Build lightweight manifest (photos replaced by references -> ~15-30 KB total!)
+    const manifestPayload = {
+      ...state,
+      plants: (state.plants || []).map(p => ({
+        ...p,
+        logs: (p.logs || []).map(l => {
+          if (l.photo && !isPhotoRef(l.photo) && uploadedKeys.has(getPhotoRefKey(cfg.room, l.id))) {
+            return { ...l, photo: SB_PHOTO_REF_PREFIX + l.id };
+          }
+          return l;
+        })
+      }))
+    };
+
+    const bodyStr = JSON.stringify({
+      room_id: cfg.room,
+      payload: manifestPayload,
+      updated_at: new Date().toISOString()
+    });
+    const sizeKB = (bodyStr.length / 1024).toFixed(1);
+    if (stEl) stEl.textContent = `Guardando índice ligero (${sizeKB} KB)...`;
+
     const res = await fetchWithTimeout(`${cfg.url}/rest/v1/balcon_sync`, {
       method: 'POST',
       headers: {
@@ -3481,23 +3635,21 @@ async function pushToSupabase() {
         'Prefer': 'resolution=merge-duplicates'
       },
       body: bodyStr
-    }, 25000);
+    }, 20000);
+
     if (!res.ok) {
       const errTxt = await res.text().catch(() => '');
-      const msg = `Error al subir (${sizeMB} MB · HTTP ${res.status}): ${errTxt.slice(0, 120) || 'revisa tu proyecto o tabla balcon_sync'}`;
-      const stEl = document.getElementById('sb-status');
+      const msg = `Error al subir índice (${sizeKB} KB · HTTP ${res.status}): ${errTxt.slice(0, 120) || 'revisa tu proyecto o tabla balcon_sync'}`;
       if (stEl) stEl.textContent = msg;
       console.warn('Supabase push failed:', res.status, errTxt);
       return { ok: false, error: msg };
     }
-    const stEl = document.getElementById('sb-status');
-    if (stEl) stEl.textContent = `Subido a la nube (${state.plants.length} plantas · ${sizeMB} MB · ${new Date().toLocaleTimeString()}) · Código: ${cfg.room}`;
-    return { ok: true, sizeMB };
+    if (stEl) stEl.textContent = `Subido a la nube (${state.plants.length} plantas · índice ${sizeKB} KB · ${new Date().toLocaleTimeString()}) · Código: ${cfg.room}`;
+    return { ok: true, sizeKB };
   } catch (e) {
     const msg = e.name === 'AbortError'
-      ? 'Tiempo de espera agotado al subir a Supabase (fotos muy pesadas o conexión lenta).'
+      ? 'Tiempo de espera agotado al subir a Supabase.'
       : `Error de red al subir a Supabase: ${e.message || 'sin conexión'}`;
-    const stEl = document.getElementById('sb-status');
     if (stEl) stEl.textContent = msg;
     console.warn('Supabase push error:', e);
     return { ok: false, error: msg };
@@ -3565,8 +3717,13 @@ function mergeStates(local, remote) {
         if (!deletedLogs.has(l.id)) logMap.set(l.id, l);
       }
       for (const l of (loser.logs || [])) {
-        if (!deletedLogs.has(l.id) && !logMap.has(l.id)) {
-          logMap.set(l.id, l);
+        if (!deletedLogs.has(l.id)) {
+          const existing = logMap.get(l.id);
+          if (!existing) {
+            logMap.set(l.id, l);
+          } else if (isPhotoRef(existing.photo) && l.photo && !isPhotoRef(l.photo)) {
+            logMap.set(l.id, { ...existing, photo: l.photo });
+          }
         }
       }
       mergedPlant.logs = Array.from(logMap.values()).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
@@ -3604,13 +3761,18 @@ async function syncNow(notify = false) {
     if (_lastLocalMutationAt !== startedMutationAt) return;
     if (rows.length && rows[0].payload) {
       const remote = rows[0].payload;
+      const remoteHadInlinePhotos = (remote.plants || []).some(p =>
+        (p.logs || []).some(l => l.photo && !isPhotoRef(l.photo))
+      );
+      await hydrateRemotePhotos(remote, state, cfg);
+
       const remoteCount = Array.isArray(remote.plants) ? remote.plants.length : 0;
       const beforeCount = state.plants.length;
       const beforeUpdated = state.updatedAt || 0;
       const merged = mergeStates(state, remote);
 
-      const changedLocally = JSON.stringify(merged.plants) !== JSON.stringify(state.plants);
-      const changedRemotely = JSON.stringify(merged.plants) !== JSON.stringify(remote.plants || []);
+      const changedLocally = JSON.stringify(normalizePlantsForCompare(merged.plants)) !== JSON.stringify(normalizePlantsForCompare(state.plants));
+      const changedRemotely = remoteHadInlinePhotos || (JSON.stringify(normalizePlantsForCompare(merged.plants)) !== JSON.stringify(normalizePlantsForCompare(remote.plants || [])));
 
       state = merged;
       if (changedLocally || (remote.updatedAt || 0) > beforeUpdated) {
