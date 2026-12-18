@@ -957,7 +957,7 @@
 
     <!-- Install Guide -->
     <div class="rx-card">
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;"><h2 style="margin:0; font-size:15px; font-weight:600;">Instalar en el celular</h2><span class="rx-badge rx-badge-sage">v5.4</span></div>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;"><h2 style="margin:0; font-size:15px; font-weight:600;">Instalar en el celular</h2><span class="rx-badge rx-badge-sage">v5.5</span></div>
       <ul style="margin:0; padding-left:18px; font-size:13px; color:var(--sage-11); line-height:1.6;">
         <li><strong>iPhone (Safari):</strong> Toca <em>Compartir</em> → <em>Agregar a inicio</em>.</li>
         <li><strong>Android (Chrome):</strong> Menú ⋮ → <em>Agregar a la pantalla principal</em>.</li>
@@ -1967,7 +1967,14 @@ async function analyzeWithGeminiFallback(geminiKey, prompt, dataUrl, onStatus = 
   throw new Error(lastErr || 'Error consultando Gemini');
 }
 
-async function analyzePhotoWithAI(plant, dataUrl, photoTag = 'Evolución general', onStatus = null) {
+let _batchDisabledProviders = new Set();
+let _batchRateLimitedProviders = new Set();
+
+function isFatalProviderError(msg = '') {
+  return /\b(401|403|402)\b|invalid.?api.?key|unauthorized|forbidden|quota.?exceeded|insufficient.?quota|billing/i.test(String(msg));
+}
+
+async function analyzePhotoWithAI(plant, dataUrl, photoTag = 'Evolución general', onStatus = null, { batchMode = false } = {}) {
   const groqKey = getGroqKey();
   const orKey = getOpenRouterKey();
   const geminiKey = getGeminiKey();
@@ -1976,30 +1983,47 @@ async function analyzePhotoWithAI(plant, dataUrl, photoTag = 'Evolución general
   const prompt = buildAnalysisPrompt(plant, photoTag);
   const errors = [];
 
+  const canTry = (provider) => {
+    if (!batchMode) return true;
+    return !_batchDisabledProviders.has(provider);
+  };
+
   // PRIORIDAD 1: Groq Vision (Gratis, sin tarjeta, ultrarrápido)
-  if (groqKey) {
+  if (groqKey && canTry('groq')) {
     try {
-      return await analyzeWithGroqVision(groqKey, prompt, dataUrl, onStatus);
+      const res = await analyzeWithGroqVision(groqKey, prompt, dataUrl, onStatus);
+      _batchRateLimitedProviders.delete('groq');
+      return res;
     } catch (e) {
       errors.push(e.message);
+      if (batchMode && isFatalProviderError(e.message)) _batchDisabledProviders.add('groq');
+      if (batchMode && /\b429\b/i.test(e.message)) _batchRateLimitedProviders.add('groq');
     }
   }
 
   // PRIORIDAD 2: OpenRouter (:free — múltiples modelos gratuitos con visión)
-  if (orKey) {
+  if (orKey && canTry('openrouter')) {
     try {
-      return await analyzeWithOpenRouterFree(orKey, prompt, dataUrl, onStatus);
+      const res = await analyzeWithOpenRouterFree(orKey, prompt, dataUrl, onStatus);
+      _batchRateLimitedProviders.delete('openrouter');
+      return res;
     } catch (e) {
       errors.push(e.message);
+      if (batchMode && isFatalProviderError(e.message)) _batchDisabledProviders.add('openrouter');
+      if (batchMode && /\b429\b/i.test(e.message)) _batchRateLimitedProviders.add('openrouter');
     }
   }
 
   // PRIORIDAD 3: Gemini (solo respaldo opcional)
-  if (geminiKey) {
+  if (geminiKey && canTry('gemini')) {
     try {
-      return await analyzeWithGeminiFallback(geminiKey, prompt, dataUrl, onStatus);
+      const res = await analyzeWithGeminiFallback(geminiKey, prompt, dataUrl, onStatus);
+      _batchRateLimitedProviders.delete('gemini');
+      return res;
     } catch (e) {
       errors.push(e.message);
+      if (batchMode && isFatalProviderError(e.message)) _batchDisabledProviders.add('gemini');
+      if (batchMode && /\b429\b/i.test(e.message)) _batchRateLimitedProviders.add('gemini');
     }
   }
 
@@ -3199,6 +3223,16 @@ function openBatchReanalyzeModal() {
         </div>
       </div>
 
+      <div class="rx-field" style="margin-bottom:10px;">
+        <label class="rx-label">Tamaño de tanda (recomendado: 5 o 10 para ir más rápido)</label>
+        <select id="reanalyze-batch-limit" class="rx-select">
+          <option value="5" selected>5 fotos por tanda</option>
+          <option value="10">10 fotos por tanda</option>
+          <option value="20">20 fotos por tanda</option>
+          <option value="0">Todas las disponibles</option>
+        </select>
+      </div>
+
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
         <button id="btn-run-unverified" class="rx-btn rx-btn-solid" onclick="runBatchReanalyze(false)" ${unverified.length === 0 ? 'disabled' : ''}>
           Reanalizar pendientes (${unverified.length})
@@ -3217,10 +3251,16 @@ function openBatchReanalyzeModal() {
 
 async function runBatchReanalyze(includeAlreadyVerified = false) {
   const allPhotos = getAllSavedPhotos();
-  const queue = includeAlreadyVerified ? allPhotos : allPhotos.filter(x => !x.aiVerified);
-  if (!queue.length) return showToast('No hay fotos para reanalizar');
+  const fullQueue = includeAlreadyVerified ? allPhotos : allPhotos.filter(x => !x.aiVerified);
+  if (!fullQueue.length) return showToast('No hay fotos para reanalizar');
+
+  const limitVal = Number(document.getElementById('reanalyze-batch-limit')?.value || 0);
+  const queue = limitVal > 0 ? fullQueue.slice(0, limitVal) : fullQueue;
 
   _reanalyzeCancelFlag = false;
+  _batchDisabledProviders = new Set();
+  _batchRateLimitedProviders = new Set();
+
   const btnUnv = document.getElementById('btn-run-unverified');
   const btnAll = document.getElementById('btn-run-all');
   if (btnUnv) btnUnv.disabled = true;
@@ -3257,7 +3297,7 @@ async function runBatchReanalyze(includeAlreadyVerified = false) {
             <div class="reanalyze-bar-track"><div class="reanalyze-bar-fill" style="width:${pct}%;"></div></div>
           </div>
         `;
-      });
+      }, { batchMode: true });
       if (res.matches_species === false || res.is_plant === false) {
         mismatchCount++;
         log.aiVerified = false;
@@ -3268,12 +3308,12 @@ async function runBatchReanalyze(includeAlreadyVerified = false) {
         const renamedTo = applyAIResultToPlantAndLog(plant, log, res, { allowNameRedefine: true });
         if (renamedTo) renamedCount++;
       }
-      await saveLocalState(false);
+      if (done % 5 === 4) await saveLocalState(false);
     } catch (err) {
-      if (String(err.message || '').includes('429')) {
-        await new Promise(r => setTimeout(r, 3500));
+      if (String(err.message || '').includes('429') && _batchRateLimitedProviders.size < 2) {
+        await new Promise(r => setTimeout(r, 2200));
         try {
-          const retryRes = await analyzePhotoWithAI(plant, item.photo, item.photoTag);
+          const retryRes = await analyzePhotoWithAI(plant, item.photo, item.photoTag, null, { batchMode: true });
           if (retryRes.matches_species === false || retryRes.is_plant === false) {
             mismatchCount++;
             log.aiVerified = false;
@@ -3284,7 +3324,7 @@ async function runBatchReanalyze(includeAlreadyVerified = false) {
             const renamedTo = applyAIResultToPlantAndLog(plant, log, retryRes, { allowNameRedefine: true });
             if (renamedTo) renamedCount++;
           }
-          await saveLocalState(false);
+          if (done % 5 === 4) await saveLocalState(false);
         } catch (err2) {
           errorCount++;
           window._lastReanalyzeErr = err2.message;
@@ -3296,30 +3336,37 @@ async function runBatchReanalyze(includeAlreadyVerified = false) {
     }
 
     done++;
-    // Small delay to stay gentle with free-tier rate limits
-    await new Promise(r => setTimeout(r, 1200));
+    const delayMs = _batchRateLimitedProviders.size > 0 ? 1500 : 350;
+    await new Promise(r => setTimeout(r, delayMs));
   }
 
+  await saveLocalState(false);
   if (getSupabaseConfig()) await pushToSupabase();
   renderPlants();
 
+  const remaining = includeAlreadyVerified ? 0 : getAllSavedPhotos().filter(x => !x.aiVerified).length;
   const finalPct = Math.round((done / queue.length) * 100);
   box.innerHTML = `
     <div class="rx-callout rx-callout-jade" style="margin-top:8px;">
       <div class="rx-callout-body">
-        <strong>Proceso finalizado (${done}/${queue.length} fotos revisadas).</strong>
+        <strong>Tanda finalizada (${done}/${queue.length} fotos revisadas).</strong>
         <ul style="margin:5px 0 0; padding-left:18px; font-size:12.5px;">
           <li>Nombres redefinidos automáticamente: <strong>${renamedCount}</strong></li>
           <li>Alertas de especie distinta en su ficha: <strong>${mismatchCount}</strong></li>
+          <li>Pendientes restantes: <strong>${remaining}</strong></li>
           ${errorCount ? `<li>Fotos con error: <strong>${errorCount}</strong>${window._lastReanalyzeErr ? ` (${escapeHTML(window._lastReanalyzeErr)})` : ''}</li>` : ''}
         </ul>
       </div>
     </div>
     <div class="reanalyze-bar-track" style="margin-top:8px;"><div class="reanalyze-bar-fill" style="width:${finalPct}%;"></div></div>
   `;
-  if (btnUnv) btnUnv.disabled = getAllSavedPhotos().filter(x => !x.aiVerified).length === 0;
+  if (btnUnv) {
+    const newUnv = getAllSavedPhotos().filter(x => !x.aiVerified).length;
+    btnUnv.textContent = `Reanalizar pendientes (${newUnv})`;
+    btnUnv.disabled = newUnv === 0;
+  }
   if (btnAll) btnAll.disabled = false;
-  showToast('Reanálisis completado');
+  showToast('Tanda de reanálisis completada');
 }
 
 /* ===================== NEW / EDIT PLANT ===================== */
