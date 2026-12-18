@@ -957,7 +957,7 @@
 
     <!-- Install Guide -->
     <div class="rx-card">
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;"><h2 style="margin:0; font-size:15px; font-weight:600;">Instalar en el celular</h2><span class="rx-badge rx-badge-sage">v5.0</span></div>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;"><h2 style="margin:0; font-size:15px; font-weight:600;">Instalar en el celular</h2><span class="rx-badge rx-badge-sage">v5.1</span></div>
       <ul style="margin:0; padding-left:18px; font-size:13px; color:var(--sage-11); line-height:1.6;">
         <li><strong>iPhone (Safari):</strong> Toca <em>Compartir</em> → <em>Agregar a inicio</em>.</li>
         <li><strong>Android (Chrome):</strong> Menú ⋮ → <em>Agregar a la pantalla principal</em>.</li>
@@ -3456,11 +3456,23 @@ function disconnectSupabase() {
   showToast('Nube desconectada');
 }
 
+async function fetchWithTimeout(url, options = {}, timeoutMs = 18000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function pushToSupabase() {
   const cfg = getSupabaseConfig();
-  if (!cfg) return false;
+  if (!cfg) return { ok: false, error: 'Sin configuración de Supabase' };
   try {
-    const res = await fetch(`${cfg.url}/rest/v1/balcon_sync`, {
+    const bodyStr = JSON.stringify({ room_id: cfg.room, payload: state, updated_at: new Date().toISOString() });
+    const sizeMB = (bodyStr.length / (1024 * 1024)).toFixed(2);
+    const res = await fetchWithTimeout(`${cfg.url}/rest/v1/balcon_sync`, {
       method: 'POST',
       headers: {
         'apikey': cfg.key,
@@ -3468,21 +3480,27 @@ async function pushToSupabase() {
         'Content-Type': 'application/json',
         'Prefer': 'resolution=merge-duplicates'
       },
-      body: JSON.stringify({ room_id: cfg.room, payload: state, updated_at: new Date().toISOString() })
-    });
+      body: bodyStr
+    }, 25000);
     if (!res.ok) {
       const errTxt = await res.text().catch(() => '');
+      const msg = `Error al subir (${sizeMB} MB · HTTP ${res.status}): ${errTxt.slice(0, 120) || 'revisa tu proyecto o tabla balcon_sync'}`;
       const stEl = document.getElementById('sb-status');
-      if (stEl) stEl.textContent = `Error al subir a la nube (HTTP ${res.status}). Verifica si el proyecto está activo.`;
+      if (stEl) stEl.textContent = msg;
       console.warn('Supabase push failed:', res.status, errTxt);
-      return false;
+      return { ok: false, error: msg };
     }
     const stEl = document.getElementById('sb-status');
-    if (stEl) stEl.textContent = `Sincronizado (${new Date().toLocaleTimeString()}) · Código: ${cfg.room}`;
-    return true;
+    if (stEl) stEl.textContent = `Subido a la nube (${state.plants.length} plantas · ${sizeMB} MB · ${new Date().toLocaleTimeString()}) · Código: ${cfg.room}`;
+    return { ok: true, sizeMB };
   } catch (e) {
+    const msg = e.name === 'AbortError'
+      ? 'Tiempo de espera agotado al subir a Supabase (fotos muy pesadas o conexión lenta).'
+      : `Error de red al subir a Supabase: ${e.message || 'sin conexión'}`;
+    const stEl = document.getElementById('sb-status');
+    if (stEl) stEl.textContent = msg;
     console.warn('Supabase push error:', e);
-    return false;
+    return { ok: false, error: msg };
   }
 }
 
@@ -3568,19 +3586,25 @@ function mergeStates(local, remote) {
 async function syncNow(notify = false) {
   const cfg = getSupabaseConfig();
   if (!cfg) { if (notify) showToast('Configura Supabase primero'); return; }
-  if (_isSyncing) return;
+  if (_isSyncing) { if (notify) showToast('Sincronización en curso, espera un momento...'); return; }
   _isSyncing = true;
   const startedMutationAt = _lastLocalMutationAt;
+  const stEl = document.getElementById('sb-status');
+  if (notify && stEl) stEl.textContent = `Conectando con Supabase (código: ${cfg.room})...`;
   try {
-    const res = await fetch(`${cfg.url}/rest/v1/balcon_sync?room_id=eq.${encodeURIComponent(cfg.room)}&select=payload`, {
+    const res = await fetchWithTimeout(`${cfg.url}/rest/v1/balcon_sync?room_id=eq.${encodeURIComponent(cfg.room)}&select=payload`, {
       headers: { 'apikey': cfg.key, 'Authorization': `Bearer ${cfg.key}` }
-    });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
+    }, 18000);
+    if (!res.ok) {
+      const errTxt = await res.text().catch(() => '');
+      throw new Error(`HTTP ${res.status} ${errTxt.slice(0, 100)}`);
+    }
     const rows = await res.json();
     // If user modified something locally while fetch was in flight, re-merge safely on next cycle
     if (_lastLocalMutationAt !== startedMutationAt) return;
     if (rows.length && rows[0].payload) {
       const remote = rows[0].payload;
+      const remoteCount = Array.isArray(remote.plants) ? remote.plants.length : 0;
       const beforeCount = state.plants.length;
       const beforeUpdated = state.updatedAt || 0;
       const merged = mergeStates(state, remote);
@@ -3596,18 +3620,29 @@ async function syncNow(notify = false) {
       if (changedRemotely) {
         state.updatedAt = Date.now();
         await saveLocalState(false, true);
-        await pushToSupabase();
+        const pushRes = await pushToSupabase();
+        if (!pushRes.ok) {
+          if (notify) showToast(pushRes.error);
+          return;
+        }
         if (notify) showToast(`Sincronizado y combinado (${state.plants.length} plantas)`);
-      } else if (notify) {
-        showToast(state.plants.length !== beforeCount ? `Datos descargados (${state.plants.length} plantas)` : 'Todo al día con la nube');
+      } else {
+        if (stEl) stEl.textContent = `Al día (${state.plants.length} plantas locales · ${remoteCount} en nube · ${new Date().toLocaleTimeString()}) · Código: ${cfg.room}`;
+        if (notify) showToast(state.plants.length !== beforeCount ? `Datos descargados (${state.plants.length} plantas)` : `Todo al día (${state.plants.length} plantas en nube)`);
       }
     } else {
-      await pushToSupabase();
-      if (notify) showToast('Balcón inicial subido a la nube');
+      const pushRes = await pushToSupabase();
+      if (!pushRes.ok) {
+        if (notify) showToast(pushRes.error);
+        return;
+      }
+      if (notify) showToast(`Balcón subido a la nube (${state.plants.length} plantas)`);
     }
-    document.getElementById('sb-status').textContent = `Sincronizado (${new Date().toLocaleTimeString()}) · Código: ${cfg.room}`;
-  } catch {
-    document.getElementById('sb-status').textContent = 'Error al conectar con Supabase. Revisa URL, Key y supabase_setup.sql.';
+  } catch (e) {
+    const msg = e.name === 'AbortError'
+      ? 'Tiempo de espera agotado conectando con Supabase.'
+      : `Error al conectar con Supabase (${e.message || 'sin conexión'}). Revisa URL, Key y tabla balcon_sync.`;
+    if (stEl) stEl.textContent = msg;
     if (notify) showToast('Error al sincronizar');
   } finally {
     _isSyncing = false;
@@ -3628,13 +3663,40 @@ function copyPlantLink(id) {
 }
 
 /* ===================== EXPORT / IMPORT JSON ===================== */
-function exportJSON() {
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+async function exportJSON() {
+  const filename = `respaldo_balcon_${todayISO()}.json`;
+  const jsonStr = JSON.stringify(state, null, 2);
+  const blob = new Blob([jsonStr], { type: 'application/json' });
+
+  // On iPhone / Ecosia, native Share Sheet avoids WKWebView broken 4KB blob downloads
+  try {
+    if (navigator.share && navigator.canShare) {
+      const file = new File([blob], filename, { type: 'application/json' });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: 'Respaldo Mi Balcón Botánico',
+          text: `Respaldo de ${state.plants.length} plantas`
+        });
+        showToast('Respaldo listo para compartir o guardar');
+        return;
+      }
+    }
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+  }
+
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `respaldo_balcon_${todayISO()}.json`;
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
   a.click();
-  showToast('Respaldo JSON descargado');
+  setTimeout(() => {
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 1000);
+  showToast(`Respaldo JSON descargado (${(jsonStr.length / 1024).toFixed(0)} KB)`);
 }
 
 function importJSON(e) {
