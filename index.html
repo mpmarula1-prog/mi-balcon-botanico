@@ -836,7 +836,7 @@
     <div class="toolbar">
       <div class="rx-input-wrap">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-        <input type="search" id="search-input" class="rx-input rx-input-search" placeholder="Buscar por apodo, nombre oficial, ubicación o diagnóstico..." oninput="renderPlants()" />
+        <input type="search" id="search-input" class="rx-input rx-input-search" placeholder="Buscar planta, apodo, ubicación o síntoma (sin tildes o con errores)..." oninput="renderPlants()" />
       </div>
       <div class="filter-scroll" id="filter-row">
         <button class="rx-chip active" data-filter="all" onclick="setFilter('all')">Todas</button>
@@ -957,7 +957,7 @@
 
     <!-- Install Guide -->
     <div class="rx-card">
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;"><h2 style="margin:0; font-size:15px; font-weight:600;">Instalar en el celular</h2><span class="rx-badge rx-badge-sage">v5.3</span></div>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;"><h2 style="margin:0; font-size:15px; font-weight:600;">Instalar en el celular</h2><span class="rx-badge rx-badge-sage">v5.4</span></div>
       <ul style="margin:0; padding-left:18px; font-size:13px; color:var(--sage-11); line-height:1.6;">
         <li><strong>iPhone (Safari):</strong> Toca <em>Compartir</em> → <em>Agregar a inicio</em>.</li>
         <li><strong>Android (Chrome):</strong> Menú ⋮ → <em>Agregar a la pantalla principal</em>.</li>
@@ -2105,8 +2105,159 @@ function setFilter(f) {
   renderPlants();
 }
 
+/* ===================== FUZZY SEARCH (ACCENT & TYPO TOLERANT) ===================== */
+function normalizeSearchText(str = '') {
+  return String(str)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function spanishPhoneticFold(word = '') {
+  return word
+    .replace(/h/g, '')
+    .replace(/qu(?=[ei])/g, 'k')
+    .replace(/c(?=[ei])/g, 's')
+    .replace(/c/g, 'k')
+    .replace(/z/g, 's')
+    .replace(/v/g, 'b')
+    .replace(/ll/g, 'y')
+    .replace(/g(?=[ei])/g, 'j')
+    .replace(/x/g, 's')
+    .replace(/(.)\1+/g, '$1');
+}
+
+function damerauLevenshtein(a, b, maxDist = 3) {
+  const m = a.length, n = b.length;
+  if (Math.abs(m - n) > maxDist) return maxDist + 1;
+  if (a === b) return 0;
+  if (m === 0) return n;
+  if (n === 0) return m;
+
+  const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+
+  for (let i = 1; i <= m; i++) {
+    let rowMin = maxDist + 1;
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let val = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + cost
+      );
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        val = Math.min(val, dp[i - 2][j - 2] + 1);
+      }
+      dp[i][j] = val;
+      if (val < rowMin) rowMin = val;
+    }
+    if (rowMin > maxDist) return maxDist + 1;
+  }
+  return dp[m][n];
+}
+
+function scoreTokenAgainstField(token, fieldNorm, weight) {
+  if (!fieldNorm) return 0;
+  if (fieldNorm.includes(token)) {
+    const words = fieldNorm.split(' ');
+    const exactWord = words.some(w => w === token);
+    const prefixWord = words.some(w => w.startsWith(token));
+    return weight * (exactWord ? 1.0 : (prefixWord ? 0.92 : 0.82));
+  }
+
+  const words = fieldNorm.split(' ').filter(Boolean);
+  const tokenPhon = spanishPhoneticFold(token);
+
+  // Phonetic match (handles albahaca/albaca, kalanchoe/calanchoe, zamioculca/samioculca, bonsai/vonsai, gloxinia/glosinia)
+  if (tokenPhon.length >= 3) {
+    for (const w of words) {
+      const wPhon = spanishPhoneticFold(w);
+      if (wPhon === tokenPhon) return weight * 0.85;
+      if (wPhon.startsWith(tokenPhon) || wPhon.includes(tokenPhon)) return weight * 0.78;
+    }
+  }
+
+  // Typo tolerance via Damerau-Levenshtein (insertions, deletions, substitutions, transpositions)
+  if (token.length < 3) return 0;
+  const maxDist = token.length <= 4 ? 1 : (token.length <= 8 ? 2 : 3);
+  let best = 0;
+
+  for (const w of words) {
+    if (w.length < 3) continue;
+    // Compare against full word
+    const dFull = damerauLevenshtein(token, w, maxDist);
+    if (dFull <= maxDist) {
+      const s = weight * Math.max(0.45, 0.75 - dFull * 0.14);
+      if (s > best) best = s;
+    }
+    // Compare against word prefix (handles typing partial word with a typo, e.g. "orqiud" -> "orquidea")
+    if (w.length > token.length) {
+      const pref = w.slice(0, token.length);
+      const prefMax = token.length <= 4 ? 1 : 2;
+      const dPref = damerauLevenshtein(token, pref, prefMax);
+      if (dPref <= prefMax) {
+        const s = weight * Math.max(0.42, 0.7 - dPref * 0.15);
+        if (s > best) best = s;
+      }
+    }
+    // Phonetic fuzzy fallback (e.g. "kalanshoe" -> "kalanchoe")
+    if (tokenPhon.length >= 4) {
+      const wPhon = spanishPhoneticFold(w);
+      const dPhon = damerauLevenshtein(tokenPhon, wPhon, 1);
+      if (dPhon <= 1) {
+        const s = weight * 0.62;
+        if (s > best) best = s;
+      }
+    }
+  }
+  return best;
+}
+
+function getPlantSearchScore(plant, rawQuery) {
+  const normQ = normalizeSearchText(rawQuery);
+  if (!normQ) return 1;
+
+  const rawTokens = normQ.split(' ').filter(Boolean);
+  const stopWords = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'en', 'con', 'por', 'para', 'un', 'una']);
+  const meaningful = rawTokens.filter(t => !stopWords.has(t));
+  const tokens = meaningful.length ? meaningful : rawTokens;
+
+  const fields = [
+    { text: normalizeSearchText(plant.nickname || ''), weight: 100 },
+    { text: normalizeSearchText(plant.name || ''), weight: 100 },
+    { text: normalizeSearchText(plant.sci || ''), weight: 85 },
+    { text: normalizeSearchText(plant.loc || ''), weight: 55 },
+    { text: normalizeSearchText(getLightLabel(plant.light)), weight: 50 },
+    { text: normalizeSearchText(plant.status || ''), weight: 50 },
+    { text: normalizeSearchText(getPlantActiveReasons(plant).join(' ')), weight: 45 },
+    { text: normalizeSearchText(plant.notes || ''), weight: 35 }
+  ];
+
+  let totalScore = 0;
+  for (const token of tokens) {
+    let tokenBest = 0;
+    for (const f of fields) {
+      const s = scoreTokenAgainstField(token, f.text, f.weight);
+      if (s > tokenBest) tokenBest = s;
+    }
+    if (tokenBest === 0) return 0;
+    totalScore += tokenBest;
+  }
+
+  // Bonus if full query phrase appears directly in name or nickname
+  if (fields[0].text.includes(normQ) || fields[1].text.includes(normQ)) {
+    totalScore += 40;
+  }
+  return totalScore;
+}
+
 function renderPlants() {
-  const q = (document.getElementById('search-input').value || '').toLowerCase().trim();
+  const q = (document.getElementById('search-input').value || '').trim();
   let alertCount = 0, urgentCount = 0, pendingCount = 0;
 
   state.plants.forEach(p => {
@@ -2128,20 +2279,27 @@ function renderPlants() {
     banner.style.display = 'none';
   }
 
-  const filtered = state.plants.filter(p => {
-    const reasons = getPlantActiveReasons(p).join(' ');
+  const scored = [];
+  for (const p of state.plants) {
+    if (currentFilter === 'alerta30' && !getPhotoStatus(p).alert) continue;
+    if (currentFilter === 'sol' && p.light !== 'sol') continue;
+    if (currentFilter === 'intermedio' && p.light !== 'intermedio') continue;
+    if (currentFilter === 'indirecta' && p.light !== 'indirecta') continue;
+    if (currentFilter === 'urgente' && !(p.status === 'Urgente' || p.status === 'Requiere atención')) continue;
+    if (currentFilter === 'pendiente' && p.status !== 'Info pendiente') continue;
+
     if (q) {
-      const hay = `${p.nickname || ''} ${p.name} ${p.sci} ${p.loc} ${p.notes} ${p.status} ${reasons}`.toLowerCase();
-      if (!hay.includes(q)) return false;
+      const score = getPlantSearchScore(p, q);
+      if (score <= 0) continue;
+      scored.push({ p, score });
+    } else {
+      scored.push({ p, score: 1 });
     }
-    if (currentFilter === 'alerta30') return getPhotoStatus(p).alert;
-    if (currentFilter === 'sol') return p.light === 'sol';
-    if (currentFilter === 'intermedio') return p.light === 'intermedio';
-    if (currentFilter === 'indirecta') return p.light === 'indirecta';
-    if (currentFilter === 'urgente') return p.status === 'Urgente' || p.status === 'Requiere atención';
-    if (currentFilter === 'pendiente') return p.status === 'Info pendiente';
-    return true;
-  });
+  }
+  if (q) {
+    scored.sort((a, b) => b.score - a.score);
+  }
+  const filtered = scored.map(x => x.p);
 
   const grid = document.getElementById('plant-grid');
   if (!filtered.length) {
