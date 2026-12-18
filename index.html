@@ -867,22 +867,36 @@
     <!-- AI Vision Config -->
     <div class="rx-card" style="margin-bottom:14px;">
       <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
-        <h2 style="margin:0; font-size:15px; font-weight:600;">Verificación de especie y diagnóstico con IA (Gemini)</h2>
+        <h2 style="margin:0; font-size:15px; font-weight:600;">IA para verificar especies y plagas (Prioridad 100% Gratis)</h2>
         <span class="rx-badge rx-badge-sage" id="ai-badge-state">Inactiva</span>
       </div>
       <p style="margin:0 0 12px; font-size:13px; color:var(--sage-11);">
-        Activa tu clave gratuita de <strong>Google AI Studio (Gemini Vision)</strong> para que cada vez que subas una foto la app:
-        (1) te saque una <strong>alerta si la planta no corresponde a la ficha</strong>, y
-        (2) te diga <strong>exactamente por qué</strong> necesita atención o si está saludable.
+        La app intenta primero los motores <strong>gratuitos sin tarjeta</strong> en este orden automático:
+        <strong>1) Groq Vision</strong> → <strong>2) OpenRouter (:free)</strong> → <strong>3) Gemini (respaldo opcional)</strong>.
+        Solo necesitas configurar <strong>una</strong> clave gratuita para empezar (o dos si quieres respaldo automático).
       </p>
+
       <div class="rx-field">
-        <label class="rx-label">Gemini API Key (gratuita en aistudio.google.com/apikey)</label>
+        <label class="rx-label">Prioridad 1 · Groq API Key (Gratis, sin tarjeta · console.groq.com/keys)</label>
+        <input id="groq-key" type="password" class="rx-input" placeholder="gsk_..." />
+      </div>
+
+      <div class="rx-field">
+        <label class="rx-label">Prioridad 2 · OpenRouter API Key (Gratis, modelos :free · openrouter.ai/keys)</label>
+        <input id="or-key" type="password" class="rx-input" placeholder="sk-or-v1-..." />
+      </div>
+
+      <div class="rx-field">
+        <label class="rx-label">Prioridad 3 (Respaldo opcional) · Gemini API Key (aistudio.google.com/apikey)</label>
         <input id="ai-key" type="password" class="rx-input" placeholder="AIzaSy..." />
       </div>
+
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="rx-btn rx-btn-solid" onclick="saveAIConfig()">Guardar clave de IA</button>
-        <button class="rx-btn rx-btn-surface" onclick="testAIConfig()">Probar conexión</button>
-        <button class="rx-btn rx-btn-red rx-btn-sm" onclick="clearAIConfig()">Quitar</button>
+        <button class="rx-btn rx-btn-solid" onclick="saveAIConfig()">Guardar claves</button>
+        <button class="rx-btn rx-btn-surface" onclick="testGroqConfig()">Probar Groq</button>
+        <button class="rx-btn rx-btn-surface" onclick="testOpenRouterConfig()">Probar OpenRouter</button>
+        <button class="rx-btn rx-btn-surface" onclick="testAIConfig()">Probar Gemini</button>
+        <button class="rx-btn rx-btn-red rx-btn-sm" onclick="clearAIConfig()">Quitar todas</button>
         <button class="rx-btn rx-btn-soft" onclick="openBatchReanalyzeModal()">Reanalizar fotos</button>
       </div>
       <div id="ai-status" style="font-size:12px; color:var(--sage-11); margin-top:8px;"></div>
@@ -978,28 +992,64 @@
       <h2 id="form-title" class="rx-dialog-title">Nueva planta</h2>
       <button class="rx-btn rx-btn-surface rx-btn-icon" onclick="closeModal('form-modal')" aria-label="Cerrar">✕</button>
     </div>
-    <form id="plant-form" onsubmit="savePlantForm(event)">
+    <form id="plant-form" onsubmit="savePlantForm(event)" novalidate>
       <input type="hidden" id="f-id" />
-      <div class="rx-field">
-        <label class="rx-label">Nombre personalizado / apodo (opcional)</label>
-        <input id="f-nickname" class="rx-input" placeholder="Ej. Maceta morada, Don Ficus, La consentida..." />
+
+      <!-- Mode Switcher for New Plant (Photo OR Name) -->
+      <div id="new-plant-mode-wrap" style="margin-bottom:14px;">
+        <label class="rx-label">¿Cómo quieres agregar esta planta? (elige nombre o foto)</label>
+        <div class="rx-grid-2" style="margin-bottom:10px;">
+          <button type="button" id="mode-btn-photo" class="rx-btn rx-btn-solid" onclick="setNewPlantMode('photo')">Por foto (IA identifica)</button>
+          <button type="button" id="mode-btn-name" class="rx-btn rx-btn-surface" onclick="setNewPlantMode('name')">Por nombre</button>
+        </div>
+
+        <div id="new-plant-photo-box" class="rx-card" style="background:var(--sage-2); padding:12px;">
+          <div style="font-size:12.5px; color:var(--sage-11); margin-bottom:8px;">
+            Sube o toma una foto y no necesitas escribir el nombre: si tienes IA activa, completará la especie y el estado automáticamente.
+          </div>
+          <div class="rx-grid-2" style="margin-bottom:8px;">
+            <label class="rx-btn rx-btn-solid rx-btn-sm" style="cursor:pointer;">
+              Tomar foto
+              <input type="file" id="new-photo-cam" accept="image/*" capture="environment" style="display:none;" onchange="handleNewPlantPhotoPick(event)" />
+            </label>
+            <label class="rx-btn rx-btn-surface rx-btn-sm" style="cursor:pointer;">
+              Elegir de galería
+              <input type="file" id="new-photo-gal" accept="image/*" style="display:none;" onchange="handleNewPlantPhotoPick(event)" />
+            </label>
+          </div>
+          <div id="new-photo-preview-wrap" style="display:none; margin-top:8px;">
+            <img id="new-photo-preview-img" src="" alt="Vista previa" style="width:100%; max-height:210px; object-fit:cover; border-radius:var(--radius-3); border:1px solid var(--sage-6);" />
+            <div style="margin-top:6px; display:flex; justify-content:flex-end;">
+              <button type="button" class="rx-btn rx-btn-red rx-btn-sm" onclick="clearNewPlantPhoto()">Quitar foto</button>
+            </div>
+          </div>
+          <div id="new-photo-ai-slot" style="margin-top:8px;"></div>
+        </div>
       </div>
-      <div class="rx-field">
-        <label class="rx-label">Nombre oficial / común *</label>
-        <input id="f-name" class="rx-input" required placeholder="Ej. Bonsái Ficus" />
+
+      <div id="new-plant-name-fields">
+        <div class="rx-field">
+          <label class="rx-label">Nombre oficial / común (opcional si subes foto)</label>
+          <input id="f-name" class="rx-input" placeholder="Ej. Bonsái Ficus (o déjalo vacío si subiste foto)" />
+        </div>
+        <div class="rx-field">
+          <label class="rx-label">Nombre personalizado / apodo (opcional)</label>
+          <input id="f-nickname" class="rx-input" placeholder="Ej. Don Ficus, La consentida..." />
+        </div>
+        <div class="rx-field">
+          <label class="rx-label">Nombre científico (opcional)</label>
+          <input id="f-sci" class="rx-input" placeholder="Ej. Ficus microcarpa" />
+        </div>
       </div>
-      <div class="rx-field">
-        <label class="rx-label">Nombre científico</label>
-        <input id="f-sci" class="rx-input" placeholder="Ej. Ficus microcarpa" />
-      </div>
+
       <div class="rx-grid-2">
         <div class="rx-field">
           <label class="rx-label">Necesidad de luz</label>
           <select id="f-light" class="rx-select">
+            <option value="pendiente">Por definir</option>
             <option value="sol">Sol directo</option>
             <option value="intermedio">Sol suave de mañana</option>
             <option value="indirecta">Luz indirecta / semisombra</option>
-            <option value="pendiente">Por definir</option>
           </select>
         </div>
         <div class="rx-field">
@@ -1331,69 +1381,240 @@ function compressImage(file, maxDim = 900, quality = 0.76) {
 }
 
 /* ===================== GEMINI VISION AI (SPECIES CHECK + SPECIFIC DIAGNOSIS) ===================== */
+function getGroqKey() {
+  return (localStorage.getItem('balcon_groq_key') || '').trim();
+}
+
+function getOpenRouterKey() {
+  return (localStorage.getItem('balcon_or_key') || '').trim();
+}
+
 function getGeminiKey() {
   return (localStorage.getItem('balcon_gemini_key') || '').trim();
 }
 
+function hasAnyAIKey() {
+  return Boolean(getGroqKey() || getOpenRouterKey() || getGeminiKey());
+}
+
 function loadAIInputs() {
+  const gk = getGroqKey();
+  const ork = getOpenRouterKey();
   const k = getGeminiKey();
-  document.getElementById('ai-key').value = k;
+
+  const gInput = document.getElementById('groq-key');
+  const orInput = document.getElementById('or-key');
+  const gemInput = document.getElementById('ai-key');
+  if (gInput) gInput.value = gk;
+  if (orInput) orInput.value = ork;
+  if (gemInput) gemInput.value = k;
+
   const badge = document.getElementById('ai-badge-state');
   const statusEl = document.getElementById('ai-status');
-  if (k) {
+  const activeNames = [];
+  if (gk) activeNames.push('1. Groq');
+  if (ork) activeNames.push('2. OpenRouter (:free)');
+  if (k) activeNames.push('3. Gemini');
+
+  if (activeNames.length) {
     badge.className = 'rx-badge rx-badge-jade';
-    badge.textContent = 'Activa';
-    statusEl.textContent = 'Clave guardada localmente. Al subir cualquier foto se verificará la especie y el diagnóstico visual.';
+    badge.textContent = activeNames.length > 1 ? `${activeNames.length} motores` : activeNames[0].replace(/^\d\.\s*/, '');
+    statusEl.textContent = `Orden activo: ${activeNames.join(' → ')}.`;
   } else {
     badge.className = 'rx-badge rx-badge-sage';
     badge.textContent = 'Inactiva';
-    statusEl.textContent = 'Sin clave configurada. Puedes subir fotos normalmente y elegir el motivo manualmente.';
+    statusEl.textContent = 'Sin clave configurada. Agrega Groq u OpenRouter (gratis) para verificar especies y plagas automáticamente.';
   }
 }
 
 function saveAIConfig() {
-  const k = document.getElementById('ai-key').value.trim();
-  if (!k) return showToast('Pega tu Gemini API Key primero');
-  localStorage.setItem('balcon_gemini_key', k);
+  const gk = (document.getElementById('groq-key')?.value || '').trim();
+  const ork = (document.getElementById('or-key')?.value || '').trim();
+  const k = (document.getElementById('ai-key')?.value || '').trim();
+  if (!gk && !ork && !k) return showToast('Pega al menos una clave (Groq, OpenRouter o Gemini)');
+
+  if (gk) localStorage.setItem('balcon_groq_key', gk); else localStorage.removeItem('balcon_groq_key');
+  if (ork) localStorage.setItem('balcon_or_key', ork); else localStorage.removeItem('balcon_or_key');
+  if (k) localStorage.setItem('balcon_gemini_key', k); else localStorage.removeItem('balcon_gemini_key');
+
   loadAIInputs();
-  showToast('Clave de Gemini Vision guardada');
+  renderPlants();
+  showToast('Claves de IA guardadas');
 }
 
 function clearAIConfig() {
-  localStorage.removeItem('balcon_gemini_key'); localStorage.removeItem('balcon_gemini_model');
+  localStorage.removeItem('balcon_groq_key');
+  localStorage.removeItem('balcon_or_key');
+  localStorage.removeItem('balcon_gemini_key');
+  localStorage.removeItem('balcon_gemini_model');
   loadAIInputs();
-  showToast('Clave de IA eliminada');
+  renderPlants();
+  showToast('Claves de IA eliminadas');
+}
+
+async function getGroqVisionModels(groqKey) {
+  const preferred = ['qwen/qwen3.8-27b', 'meta-models/muse-spark-open'];
+  try {
+    const res = await fetch('https://api.groq.com/openai/v1/models', {
+      headers: { 'Authorization': `Bearer ${groqKey}` }
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const ids = (data.data || []).map(m => m.id).filter(Boolean);
+      const found = preferred.filter(m => ids.includes(m));
+      const extraVision = ids.filter(id =>
+        !found.includes(id) &&
+        /vision|vl|qwen3\.8|qwen3\.9|qwen4|llama-4|muse/i.test(id) &&
+        !/guard|whisper|tts|audio|safeguard/i.test(id)
+      );
+      if (found.length || extraVision.length) return [...found, ...extraVision];
+    }
+  } catch {}
+  return ['qwen/qwen3.8-27b'];
+}
+
+async function getOpenRouterFreeVisionModels() {
+  const preferred = [
+    'nvidia/nemotron-3.5-super-vl:free',
+    'google/gemma-4-31b-it:free',
+    'google/gemma-4-26b-a4b-it:free',
+    'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free'
+  ];
+  try {
+    const res = await fetch('https://openrouter.ai/api/v1/models');
+    if (res.ok) {
+      const data = await res.json();
+      const freeVision = (data.data || []).filter(m => {
+        const id = m.id || '';
+        const isFree = id.endsWith(':free') || (String(m.pricing?.prompt) === '0' && String(m.pricing?.completion) === '0');
+        const mods = m.architecture?.input_modalities || [];
+        const supportsImage = Array.isArray(mods) && mods.includes('image');
+        return isFree && supportsImage;
+      }).map(m => m.id);
+
+      if (freeVision.length) {
+        const ordered = [];
+        preferred.forEach(p => { if (freeVision.includes(p)) ordered.push(p); });
+        freeVision.forEach(m => { if (!ordered.includes(m)) ordered.push(m); });
+        return ordered;
+      }
+    }
+  } catch {}
+  return preferred;
+}
+
+async function testGroqConfig() {
+  const gk = (document.getElementById('groq-key')?.value || '').trim() || getGroqKey();
+  if (!gk) return showToast('Ingresa primero tu Groq API Key (gsk_...)');
+  document.getElementById('ai-status').textContent = 'Probando Prioridad 1 (Groq Vision gratis)...';
+  try {
+    localStorage.setItem('balcon_groq_key', gk);
+    const models = await getGroqVisionModels(gk);
+    let lastErr = '';
+    for (const model of models.slice(0, 3)) {
+      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${gk}`
+        },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'user', content: 'Responde solo OK' }],
+          max_tokens: 10
+        })
+      });
+      if (res.ok) {
+        loadAIInputs();
+        renderPlants();
+        document.getElementById('ai-status').textContent = `Prioridad 1 (Groq Vision · ${model}) verificada y lista.`;
+        showToast(`Groq listo (${model})`);
+        return;
+      }
+      const errBody = await res.json().catch(() => ({}));
+      lastErr = `HTTP ${res.status}: ${errBody?.error?.message || ''}`;
+    }
+    throw new Error(lastErr || 'Sin respuesta de Groq');
+  } catch (e) {
+    document.getElementById('ai-status').textContent = `No se pudo conectar con Groq (${e.message}). Revisa tu clave en console.groq.com/keys.`;
+    showToast('Error verificando Groq');
+  }
+}
+
+async function testOpenRouterConfig() {
+  const ork = (document.getElementById('or-key')?.value || '').trim() || getOpenRouterKey();
+  if (!ork) return showToast('Ingresa primero tu OpenRouter API Key (sk-or-...)');
+  document.getElementById('ai-status').textContent = 'Buscando modelos :free con visión en OpenRouter...';
+  try {
+    localStorage.setItem('balcon_or_key', ork);
+    const models = await getOpenRouterFreeVisionModels();
+    let lastErr = '';
+    for (const model of models.slice(0, 3)) {
+      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${ork}`,
+          'HTTP-Referer': location.origin,
+          'X-Title': 'Mi Balcon Botanico'
+        },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'user', content: 'Responde solo OK' }],
+          max_tokens: 10
+        })
+      });
+      if (res.ok) {
+        loadAIInputs();
+        renderPlants();
+        document.getElementById('ai-status').textContent = `Prioridad 2 (OpenRouter :free · ${model}) verificada (${models.length} modelos gratis con visión disponibles).`;
+        showToast('OpenRouter (:free) listo');
+        return;
+      }
+      const errBody = await res.json().catch(() => ({}));
+      lastErr = `HTTP ${res.status}: ${errBody?.error?.message || ''}`;
+    }
+    throw new Error(lastErr || 'Sin respuesta de OpenRouter');
+  } catch (e) {
+    document.getElementById('ai-status').textContent = `No se pudo conectar con OpenRouter (${e.message}). Revisa tu clave en openrouter.ai/keys.`;
+    showToast('Error verificando OpenRouter');
+  }
 }
 
 async function testAIConfig() {
   const k = document.getElementById('ai-key').value.trim() || getGeminiKey();
   if (!k) return showToast('Ingresa primero tu Gemini API Key');
-  document.getElementById('ai-status').textContent = 'Probando conexión y detectando modelo disponible...';
+  document.getElementById('ai-status').textContent = 'Probando respaldo opcional (Gemini)...';
   try {
     localStorage.setItem('balcon_gemini_key', k);
-    const { model: modelName, apiVer } = await resolveGeminiModel(k);
-    const res = await fetch(`https://generativelanguage.googleapis.com/${apiVer}/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(k)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ parts: [{ text: 'Responde solo OK' }] }] })
-    });
-    if (!res.ok) {
+    const candidates = await getGeminiCandidateModels(k);
+    let lastErr = '';
+    for (const cand of candidates.slice(0, 4)) {
+      const res = await fetch(`https://generativelanguage.googleapis.com/${cand.apiVer}/models/${encodeURIComponent(cand.model)}:generateContent?key=${encodeURIComponent(k)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: 'Responde solo OK' }] }] })
+      });
+      if (res.ok) {
+        localStorage.setItem('balcon_gemini_model', cand.model);
+        loadAIInputs();
+        document.getElementById('ai-status').textContent = `Respaldo opcional (Gemini · ${cand.model}) verificado.`;
+        showToast(`Gemini listo (${cand.model})`);
+        return;
+      }
       const errBody = await res.json().catch(() => ({}));
-      const msg = errBody?.error?.message || ('HTTP ' + res.status);
-      throw new Error(msg);
+      lastErr = `(${res.status}) ${errBody?.error?.message || ''}`;
+      if (res.status !== 503 && res.status !== 429 && res.status !== 404) break;
     }
-    localStorage.setItem('balcon_gemini_model', modelName);
-    loadAIInputs();
-    document.getElementById('ai-status').textContent = `Conexión exitosa con modelo: ${modelName}`;
-    showToast(`IA lista (${modelName})`);
+    throw new Error(lastErr || 'Sin respuesta');
   } catch (e) {
-    document.getElementById('ai-status').textContent = `No se pudo conectar (${e.message}). Verifica tu clave en aistudio.google.com/apikey.`;
-    showToast('Error verificando clave de IA');
+    document.getElementById('ai-status').textContent = `Gemini no respondió (${e.message}). Usa Groq u OpenRouter (:free) como prioridad 1 y 2.`;
+    showToast('Error verificando Gemini');
   }
 }
 
-async function resolveGeminiModel(apiKey, excludeModels = []) {
-  const deprecated = new Set(['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-flash-8b', ...excludeModels]);
+async function getGeminiCandidateModels(apiKey) {
+  const deprecated = new Set(['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-flash-8b']);
   let cached = (localStorage.getItem('balcon_gemini_model') || '').trim();
   if (deprecated.has(cached)) {
     localStorage.removeItem('balcon_gemini_model');
@@ -1406,8 +1627,24 @@ async function resolveGeminiModel(apiKey, excludeModels = []) {
     'gemini-3-flash',
     'gemini-3.0-flash',
     'gemini-3-flash-lite',
-    'gemini-2.5-flash-lite'
-  ].filter(m => !excludeModels.includes(m));
+    'gemini-2.5-flash-lite',
+    'gemini-2.5-pro'
+  ];
+
+  const isVisionTextModel = (name) => {
+    const low = name.toLowerCase();
+    return low.includes('gemini') &&
+      !deprecated.has(name) &&
+      !low.includes('embedding') &&
+      !low.includes('imagen') &&
+      !low.includes('veo') &&
+      !low.includes('tts') &&
+      !low.includes('audio') &&
+      !low.includes('image') &&
+      !low.includes('aqa') &&
+      !low.includes('robotics') &&
+      !low.includes('computer-use');
+  };
 
   for (const apiVer of ['v1beta', 'v1']) {
     try {
@@ -1417,34 +1654,69 @@ async function resolveGeminiModel(apiKey, excludeModels = []) {
         const available = (data.models || [])
           .filter(m => !Array.isArray(m.supportedGenerationMethods) || m.supportedGenerationMethods.includes('generateContent'))
           .map(m => (m.name || '').replace(/^models\//, ''))
-          .filter(name => !deprecated.has(name));
+          .filter(isVisionTextModel);
 
         if (available.length) {
-          if (cached && available.includes(cached)) return { model: cached, apiVer };
-          for (const pref of preferredOrder) {
-            if (available.includes(pref)) return { model: pref, apiVer };
-          }
-          const flashModel = available.find(name => name.includes('flash') && !name.includes('image') && !name.includes('audio') && !name.includes('tts') && !name.includes('thinking'));
-          if (flashModel) return { model: flashModel, apiVer };
-          return { model: available[0], apiVer };
+          const ordered = [];
+          const pushUnique = (m) => { if (m && available.includes(m) && !ordered.includes(m)) ordered.push(m); };
+          if (cached) pushUnique(cached);
+          preferredOrder.forEach(pushUnique);
+          available.filter(m => m.includes('flash')).forEach(pushUnique);
+          available.forEach(pushUnique);
+          return ordered.map(model => ({ model, apiVer }));
         }
       }
     } catch {}
   }
 
-  return { model: preferredOrder[0] || 'gemini-3.5-flash-lite', apiVer: 'v1beta' };
+  return [
+    { model: 'gemini-3.5-flash-lite', apiVer: 'v1beta' },
+    { model: 'gemini-3.5-flash', apiVer: 'v1beta' },
+    { model: 'gemini-2.5-flash-lite', apiVer: 'v1beta' }
+  ];
 }
 
-async function analyzePhotoWithAI(plant, dataUrl, photoTag = 'Evolución general') {
-  const key = getGeminiKey();
-  if (!key) return null;
+function isPlaceholderPlantName(plant) {
+  if (!plant) return false;
+  if (plant.status === 'Info pendiente') return true;
+  const combined = `${plant.name || ''} ${plant.sci || ''} ${plant.nickname || ''}`;
+  return /por identificar|por confirmar|posible |tallos leñosos|enredadera de la baranda|maceta/i.test(combined);
+}
 
-  const base64Data = dataUrl.split(',')[1];
-  const isUnidentified = plant.status === 'Info pendiente' || /por identificar|por confirmar|maceta morada/i.test(`${plant.name} ${plant.sci} ${plant.nickname || ''}`);
+function getProposedRenameFromAI(plant, aiRes) {
+  if (!plant || !aiRes || aiRes.is_plant === false || aiRes.matches_species === false) return null;
+  const proposedName = (aiRes.suggested_official_name || aiRes.detected_name || '').trim();
+  if (!proposedName || /maceta|por identificar|por confirmar/i.test(proposedName)) return null;
 
-  let prompt = '';
+  const hasPotNickname = Boolean(plant.nickname && /maceta/i.test(plant.nickname));
+  const shouldRename = aiRes.should_rename_plant === true || isPlaceholderPlantName(plant);
+  if (!shouldRename) return null;
+
+  const nameChanged = proposedName.toLowerCase() !== (plant.name || '').toLowerCase();
+  const clearNick = Boolean(plant.nickname && (hasPotNickname || aiRes.clear_incorrect_nickname === true));
+  if (!nameChanged && !clearNick) return null;
+
+  return {
+    name: proposedName,
+    sci: (aiRes.detected_scientific || '').trim(),
+    clearNick
+  };
+}
+
+function applyPlantNameFromAI(plant, aiRes) {
+  const plan = getProposedRenameFromAI(plant, aiRes);
+  if (!plan) return null;
+  plant.name = plan.name;
+  if (plan.sci) plant.sci = plan.sci;
+  if (plan.clearNick) plant.nickname = '';
+  return plan.name;
+}
+
+function buildAnalysisPrompt(plant, photoTag = 'Evolución general') {
+  const isUnidentified = isPlaceholderPlantName(plant);
+
   if (photoTag === 'Plaga') {
-    prompt = `Eres un fitopatólogo y botánico experto analizando una foto con etiqueta "Plaga" de una planta de balcón.
+    return `Eres un fitopatólogo y botánico experto analizando una foto con etiqueta "Plaga" de una planta de balcón.
 La ficha corresponde a:
 - Nombre oficial: "${plant.name}"
 - Nombre científico: "${plant.sci || 'No especificado'}"
@@ -1476,8 +1748,9 @@ Responde ÚNICAMENTE un objeto JSON válido con esta estructura exacta:
   "specific_reasons": ["1 a 3 hallazgos concretos vistos en la foto"],
   "recommended_action": "Resumen de 1 frase con la acción inmediata."
 }`;
-  } else {
-    prompt = `Eres un botánico experto evaluando la foto de una planta de balcón (etiqueta de foto: "${photoTag}").
+  }
+
+  return `Eres un botánico experto evaluando la foto de una planta de balcón (etiqueta de foto: "${photoTag}").
 La ficha donde el usuario está subiendo esta foto corresponde a:
 - Nombre oficial: "${plant.name}"
 - Nombre científico: "${plant.sci || 'No especificado'}"
@@ -1498,49 +1771,186 @@ Analiza la imagen y responde ÚNICAMENTE un objeto JSON válido con esta estruct
   "specific_reasons": ["Lista de 1 a 3 hallazgos visuales CONCRETOS y específicos observados en la foto. Si está saludable, describe signos positivos concretos como 'Follaje verde firme sin manchas'. Si requiere atención o es urgente, explica EXACTAMENTE por qué: ej. 'Hojas inferiores amarillentas', 'Puntas secas', 'Espigas florales debilitando la planta', 'Posible cochinilla blanca'."],
   "recommended_action": "1 acción concreta y breve para el usuario."
 }`;
-  }
+}
 
-  let { model: modelName, apiVer } = await resolveGeminiModel(key);
-  const tryCall = async (mName, ver) => {
-    const bodyObj = {
-      contents: [{
-        parts: [
-          { text: prompt + '\nResponde únicamente JSON válido sin texto extra.' },
-          { inlineData: { mimeType: 'image/jpeg', data: base64Data } }
-        ]
-      }],
-      generationConfig: {
-        temperature: 0.2
-      }
-    };
-    if (ver === 'v1beta') {
-      bodyObj.generationConfig.responseMimeType = 'application/json';
-    }
-    return fetch(`https://generativelanguage.googleapis.com/${ver}/models/${encodeURIComponent(mName)}:generateContent?key=${encodeURIComponent(key)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(bodyObj)
-    });
-  };
-
-  let res = await tryCall(modelName, apiVer);
-  if (res.status === 404 && modelName !== 'gemini-3.5-flash-lite') {
-    localStorage.removeItem('balcon_gemini_model');
-    modelName = 'gemini-3.5-flash-lite';
-    apiVer = 'v1beta';
-    res = await tryCall(modelName, apiVer);
-  }
-  if (!res.ok) {
-    const errBody = await res.json().catch(() => ({}));
-    const apiMsg = errBody?.error?.message ? `: ${errBody.error.message}` : '';
-    throw new Error(`Error de Gemini API (${res.status})${apiMsg}`);
-  }
-  localStorage.setItem('balcon_gemini_model', modelName);
-  const json = await res.json();
-  const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-  const cleaned = rawText.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+function parseAIJsonResponse(rawText = '{}') {
+  const cleaned = String(rawText).replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
   const match = cleaned.match(/\{[\s\S]*\}/);
   return JSON.parse(match ? match[0] : cleaned);
+}
+
+async function analyzeWithGroqVision(groqKey, prompt, dataUrl, onStatus = null) {
+  const groqModels = await getGroqVisionModels(groqKey);
+  let lastErr = '';
+  for (let i = 0; i < Math.min(groqModels.length, 3); i++) {
+    const model = groqModels[i];
+    if (onStatus) onStatus(`Analizando gratis con Groq (${model})...`);
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${groqKey}`
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.2,
+        response_format: { type: 'json_object' },
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'text', text: prompt + '\nResponde únicamente JSON válido sin texto extra.' },
+            { type: 'image_url', image_url: { url: dataUrl } }
+          ]
+        }]
+      })
+    });
+    if (res.ok) {
+      const json = await res.json();
+      const rawText = json.choices?.[0]?.message?.content || '{}';
+      const parsed = parseAIJsonResponse(rawText);
+      parsed._provider = `Groq gratis (${model})`;
+      return parsed;
+    }
+    const errBody = await res.json().catch(() => ({}));
+    lastErr = `Groq (${res.status}): ${errBody?.error?.message || ''}`;
+    if (res.status !== 503 && res.status !== 429 && res.status !== 404) break;
+  }
+  throw new Error(lastErr || 'Error consultando Groq');
+}
+
+async function analyzeWithOpenRouterFree(orKey, prompt, dataUrl, onStatus = null) {
+  const models = await getOpenRouterFreeVisionModels();
+  let lastErr = '';
+  for (let i = 0; i < Math.min(models.length, 4); i++) {
+    const model = models[i];
+    if (onStatus) onStatus(`Analizando gratis con OpenRouter (${model})...`);
+    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${orKey}`,
+        'HTTP-Referer': location.origin,
+        'X-Title': 'Mi Balcon Botanico'
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.2,
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'text', text: prompt + '\nResponde únicamente JSON válido sin texto extra.' },
+            { type: 'image_url', image_url: { url: dataUrl } }
+          ]
+        }]
+      })
+    });
+    if (res.ok) {
+      const json = await res.json();
+      const rawText = json.choices?.[0]?.message?.content || '{}';
+      const parsed = parseAIJsonResponse(rawText);
+      parsed._provider = `OpenRouter gratis (${model.replace(':free', '')})`;
+      return parsed;
+    }
+    const errBody = await res.json().catch(() => ({}));
+    lastErr = `OpenRouter (${res.status}): ${errBody?.error?.message || ''}`;
+    if (res.status !== 503 && res.status !== 429 && res.status !== 404) break;
+  }
+  throw new Error(lastErr || 'Error consultando OpenRouter (:free)');
+}
+
+async function analyzeWithGeminiFallback(geminiKey, prompt, dataUrl, onStatus = null) {
+  const base64Data = dataUrl.split(',')[1];
+  const candidates = await getGeminiCandidateModels(geminiKey);
+  const maxModelsToTry = Math.min(candidates.length, 4);
+  let lastErr = '';
+
+  for (let i = 0; i < maxModelsToTry; i++) {
+    const { model: modelName, apiVer } = candidates[i];
+    if (onStatus) {
+      onStatus(i === 0 ? `Probando respaldo Gemini (${modelName})...` : `Rotando respaldo Gemini (${modelName})...`);
+    }
+
+    const callGemini = async () => {
+      const bodyObj = {
+        contents: [{
+          parts: [
+            { text: prompt + '\nResponde únicamente JSON válido sin texto extra.' },
+            { inlineData: { mimeType: 'image/jpeg', data: base64Data } }
+          ]
+        }],
+        generationConfig: { temperature: 0.2 }
+      };
+      if (apiVer === 'v1beta') {
+        bodyObj.generationConfig.responseMimeType = 'application/json';
+      }
+      return fetch(`https://generativelanguage.googleapis.com/${apiVer}/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(geminiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyObj)
+      });
+    };
+
+    let res = await callGemini();
+    if ((res.status === 503 || res.status === 429) && i === 0) {
+      if (onStatus) onStatus(`${modelName} ocupado (${res.status}). Reintentando en 2 seg...`);
+      await new Promise(r => setTimeout(r, 2000));
+      res = await callGemini();
+    }
+
+    if (res.ok) {
+      localStorage.setItem('balcon_gemini_model', modelName);
+      const json = await res.json();
+      const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      const parsed = parseAIJsonResponse(rawText);
+      parsed._provider = `Respaldo Gemini (${modelName})`;
+      return parsed;
+    }
+
+    const errBody = await res.json().catch(() => ({}));
+    lastErr = `Gemini (${res.status}): ${errBody?.error?.message || ''}`;
+    if (res.status !== 503 && res.status !== 429 && res.status !== 404) break;
+    if (res.status === 404) localStorage.removeItem('balcon_gemini_model');
+  }
+  throw new Error(lastErr || 'Error consultando Gemini');
+}
+
+async function analyzePhotoWithAI(plant, dataUrl, photoTag = 'Evolución general', onStatus = null) {
+  const groqKey = getGroqKey();
+  const orKey = getOpenRouterKey();
+  const geminiKey = getGeminiKey();
+  if (!groqKey && !orKey && !geminiKey) return null;
+
+  const prompt = buildAnalysisPrompt(plant, photoTag);
+  const errors = [];
+
+  // PRIORIDAD 1: Groq Vision (Gratis, sin tarjeta, ultrarrápido)
+  if (groqKey) {
+    try {
+      return await analyzeWithGroqVision(groqKey, prompt, dataUrl, onStatus);
+    } catch (e) {
+      errors.push(e.message);
+    }
+  }
+
+  // PRIORIDAD 2: OpenRouter (:free — múltiples modelos gratuitos con visión)
+  if (orKey) {
+    try {
+      return await analyzeWithOpenRouterFree(orKey, prompt, dataUrl, onStatus);
+    } catch (e) {
+      errors.push(e.message);
+    }
+  }
+
+  // PRIORIDAD 3: Gemini (solo respaldo opcional)
+  if (geminiKey) {
+    try {
+      return await analyzeWithGeminiFallback(geminiKey, prompt, dataUrl, onStatus);
+    } catch (e) {
+      errors.push(e.message);
+    }
+  }
+
+  throw new Error(errors.join(' | ') || 'No se pudo completar el análisis con IA');
 }
 
 function findMatchingPlantInInventory(detectedName = '', detectedSci = '', excludeId = '') {
@@ -1725,7 +2135,7 @@ function renderPlants() {
   }).join('');
 
   const sbOnline = Boolean(getSupabaseConfig());
-  const aiOnline = Boolean(getGeminiKey());
+  const aiOnline = hasAnyAIKey();
   document.getElementById('header-sub').innerHTML = `
     <span>${state.plants.length} plantas</span> ·
     <span class="status-dot ${sbOnline || aiOnline ? 'online' : ''}"></span>
@@ -1985,7 +2395,7 @@ function openPlantDetail(id, carriedPhoto = null, carriedTag = 'Evolución gener
   openModal('detail-modal');
   if (carriedPhoto) {
     runPhotoAnalysis();
-  } else if (selectedPhotoTag === 'Plaga' && !getGeminiKey()) {
+  } else if (selectedPhotoTag === 'Plaga' && !hasAnyAIKey()) {
     renderManualPestPicker();
   }
 }
@@ -2009,7 +2419,7 @@ function selectPhotoTag(tag) {
 
   if (pendingPhotoDataUrl) {
     runPhotoAnalysis();
-  } else if (tag === 'Plaga' && !getGeminiKey()) {
+  } else if (tag === 'Plaga' && !hasAnyAIKey()) {
     renderManualPestPicker();
   } else {
     const slot = document.getElementById('ai-feedback-slot');
@@ -2100,7 +2510,7 @@ async function runPhotoAnalysis() {
   const p = state.plants.find(x => x.id === activePlantId);
   if (!p || !pendingPhotoDataUrl) return;
 
-  if (!getGeminiKey()) {
+  if (!hasAnyAIKey()) {
     if (selectedPhotoTag === 'Plaga') {
       renderManualPestPicker();
     } else {
@@ -2108,7 +2518,7 @@ async function runPhotoAnalysis() {
         <div class="rx-callout rx-callout-blue" style="margin-bottom:10px;">
           <div class="rx-callout-body">
             <strong>Verificación automática de especie desactivada.</strong>
-            Para que la app detecte si subiste otra planta por error y analice plagas automáticamente, agrega tu clave gratuita de Gemini en <strong>Nube e IA</strong>.
+            Para que la app detecte si subiste otra planta por error y analice plagas automáticamente, agrega una clave gratuita de <strong>Groq</strong> u <strong>OpenRouter (:free)</strong> en <strong>Nube e IA</strong>.
             <div style="margin-top:6px;">
               <button type="button" class="rx-btn rx-btn-surface rx-btn-sm" onclick="closeModal('detail-modal'); switchView('cloud');">Configurar IA gratis</button>
             </div>
@@ -2125,7 +2535,9 @@ async function runPhotoAnalysis() {
   slot.innerHTML = `<div class="ai-loading"><div class="spinner"></div><span>${loadingMsg}</span></div>`;
 
   try {
-    const res = await analyzePhotoWithAI(p, pendingPhotoDataUrl, selectedPhotoTag);
+    const res = await analyzePhotoWithAI(p, pendingPhotoDataUrl, selectedPhotoTag, (statusMsg) => {
+      slot.innerHTML = `<div class="ai-loading"><div class="spinner"></div><span>${escapeHTML(statusMsg)}</span></div>`;
+    });
     pendingAIResult = res;
 
     if (res.matches_species === false || res.is_plant === false) {
@@ -2180,7 +2592,7 @@ async function runPhotoAnalysis() {
         <div class="rx-callout ${calloutTone}" style="margin-bottom:12px;">
           <div class="rx-callout-body">
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-              <strong>Diagnóstico de plaga: ${escapeHTML(pestName)}</strong>
+              <strong>Diagnóstico de plaga: ${escapeHTML(pestName)}</strong>${res._provider ? `<span class="rx-badge rx-badge-sage">${escapeHTML(res._provider)}</span>` : ''}
               ${sev !== 'Ninguna' ? `<span class="rx-badge ${sev === 'Severa' ? 'rx-badge-red' : 'rx-badge-amber'}">Severidad: ${escapeHTML(sev)}</span>` : ''}
               ${res.isolation_needed ? `<span class="rx-badge rx-badge-red">Aislar maceta</span>` : ''}
             </div>
@@ -2211,17 +2623,29 @@ async function runPhotoAnalysis() {
     slot.innerHTML = `
       <div class="rx-callout ${calloutTone}" style="margin-bottom:12px;">
         <div class="rx-callout-body">
-          <strong>Especie confirmada (${escapeHTML(res.detected_name || p.name)}) · Estado sugerido: ${escapeHTML(st)}</strong>
+          <strong>Especie confirmada (${escapeHTML(res.detected_name || p.name)}) · Estado sugerido: ${escapeHTML(st)}</strong>${res._provider ? ` <span class="rx-badge rx-badge-sage" style="margin-left:4px;">${escapeHTML(res._provider)}</span>` : ''}
+          ${(() => {
+            const rn = getProposedRenameFromAI(p, res);
+            return rn ? `<div style="margin-top:5px; font-size:12.5px; color:var(--jade-11);"><strong>Se actualizará el nombre de la ficha a:</strong> ${escapeHTML(rn.name)}${rn.sci ? ` <em>(${escapeHTML(rn.sci)})</em>` : ''}${rn.clearNick ? ' (se quitará el nombre de maceta)' : ''} al guardar.</div>` : '';
+          })()}
           ${reasons.length ? `<ul style="margin:5px 0 0; padding-left:18px; font-size:12.5px;">${reasons.map(r => `<li>${escapeHTML(r)}</li>`).join('')}</ul>` : ''}
           ${res.recommended_action ? `<div style="margin-top:5px; font-size:12.5px;"><strong>Acción recomendada:</strong> ${escapeHTML(res.recommended_action)}</div>` : ''}
         </div>
       </div>
     `;
   } catch (err) {
+    const hasFreePrimary = Boolean(getGroqKey() || getOpenRouterKey());
     slot.innerHTML = `
       <div class="rx-callout rx-callout-amber" style="margin-bottom:10px;">
         <div class="rx-callout-body">
-          No se pudo completar el análisis automático (${escapeHTML(err.message)}). Puedes seleccionar el estado y el motivo manualmente abajo.
+          <strong>No se pudo completar el análisis automático</strong> (${escapeHTML(err.message)}).
+          <div style="margin-top:4px; font-size:12.5px;">
+            Puedes reintentar ahora, guardar la foto para reanalizarla después${!hasFreePrimary ? ', o activar <strong>Groq</strong> u <strong>OpenRouter (:free)</strong> en Nube e IA para no depender de Gemini' : ''}.
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+            <button type="button" class="rx-btn rx-btn-amber rx-btn-sm" onclick="runPhotoAnalysis()">Reintentar ahora</button>
+            ${!hasFreePrimary ? `<button type="button" class="rx-btn rx-btn-surface rx-btn-sm" onclick="closeModal('detail-modal'); switchView('cloud');">Configurar IA gratis (Groq / OpenRouter)</button>` : ''}
+          </div>
         </div>
       </div>
     `;
@@ -2284,10 +2708,12 @@ async function addPlantLog() {
     aiVerified: Boolean(pendingAIResult && pendingAIResult.matches_species === true)
   });
 
+  const renamedTo = applyPlantNameFromAI(p, pendingAIResult);
+
   await saveLocalState();
   renderPlants();
   openPlantDetail(p.id);
-  showToast('Foto y diagnóstico guardados');
+  showToast(renamedTo ? `Ficha actualizada a "${renamedTo}" y foto guardada` : 'Foto y diagnóstico guardados');
 }
 
 async function deleteLog(plantId, logId) {
@@ -2471,29 +2897,9 @@ function applyAIResultToPlantAndLog(plant, log, aiRes, { allowNameRedefine = tru
 
   // Redefine plant name if AI indicates current name or nickname is inaccurate / placeholder
   let renamedTo = null;
-  const proposedName = (aiRes.suggested_official_name || aiRes.detected_name || '').trim();
-  const hasPotNickname = Boolean(plant.nickname && /maceta/i.test(plant.nickname));
-  const isGenericOrWrongName =
-    aiRes.should_rename_plant === true ||
-    hasPotNickname ||
-    plant.status === 'Info pendiente' ||
-    /por identificar|por confirmar|maceta morada/i.test(`${plant.name} ${plant.sci || ''} ${plant.nickname || ''}`);
-
-  if (allowNameRedefine && aiRes.is_plant !== false && isGenericOrWrongName && proposedName) {
-    if (proposedName.toLowerCase() !== (plant.name || '').toLowerCase()) {
-      plant.name = proposedName;
-      renamedTo = proposedName;
-    }
-    if (aiRes.detected_scientific && aiRes.detected_scientific.trim()) {
-      plant.sci = aiRes.detected_scientific.trim();
-    }
-    if (hasPotNickname || aiRes.clear_incorrect_nickname) {
-      if (plant.nickname) {
-        plant.nickname = '';
-        renamedTo = plant.name;
-      }
-    }
-    if (plant.status === 'Info pendiente') {
+  if (allowNameRedefine) {
+    renamedTo = applyPlantNameFromAI(plant, aiRes);
+    if (renamedTo && plant.status === 'Info pendiente') {
       plant.status = st;
     }
   }
@@ -2511,8 +2917,8 @@ function applyAIResultToPlantAndLog(plant, log, aiRes, { allowNameRedefine = tru
 }
 
 async function reanalyzeSingleLog(plantId, logId) {
-  if (!getGeminiKey()) {
-    showToast('Configura tu Gemini API Key en Nube e IA primero');
+  if (!hasAnyAIKey()) {
+    showToast('Configura una clave de IA (Gemini o Groq) en Nube e IA primero');
     closeModal('detail-modal');
     switchView('cloud');
     return;
@@ -2523,7 +2929,7 @@ async function reanalyzeSingleLog(plantId, logId) {
 
   showToast(`Reanalizando foto de ${getDisplayName(plant)}...`);
   try {
-    const res = await analyzePhotoWithAI(plant, log.photo, log.photoTag || 'Evolución general');
+    const res = await analyzePhotoWithAI(plant, log.photo, log.photoTag || 'Evolución general', (m) => showToast(m));
     if (res.matches_species === false || res.is_plant === false) {
       log.aiVerified = false;
       log.reasons = [`Alerta de especie: la foto parece ser de "${res.detected_name || 'otra planta'}" y no de "${plant.name}".`];
@@ -2549,7 +2955,7 @@ async function reanalyzeSingleLog(plantId, logId) {
 function openBatchReanalyzeModal() {
   const allPhotos = getAllSavedPhotos();
   const unverified = allPhotos.filter(x => !x.aiVerified);
-  const hasKey = Boolean(getGeminiKey());
+  const hasKey = hasAnyAIKey();
 
   document.getElementById('reanalyze-content').innerHTML = `
     <div class="rx-dialog-header">
@@ -2563,7 +2969,7 @@ function openBatchReanalyzeModal() {
     ${!hasKey ? `
       <div class="rx-callout rx-callout-amber" style="margin-bottom:12px;">
         <div class="rx-callout-body">
-          <strong>Falta tu Gemini API Key.</strong> Agrega tu clave gratuita en <strong>Nube e IA</strong> para poder reanalizar fotos y detectar el nombre correcto de cada planta.
+          <strong>Falta configurar una clave de IA gratuita.</strong> Agrega <strong>Groq</strong> u <strong>OpenRouter (:free)</strong> en <strong>Nube e IA</strong> (sin tarjeta) para reanalizar tus fotos y detectar el nombre correcto de cada planta.
           <div style="margin-top:8px;">
             <button class="rx-btn rx-btn-solid rx-btn-sm" onclick="closeModal('reanalyze-modal'); switchView('cloud');">Ir a Nube e IA</button>
           </div>
@@ -2625,7 +3031,17 @@ async function runBatchReanalyze(includeAlreadyVerified = false) {
     `;
 
     try {
-      const res = await analyzePhotoWithAI(plant, item.photo, item.photoTag);
+      const res = await analyzePhotoWithAI(plant, item.photo, item.photoTag, (statusMsg) => {
+        box.innerHTML = `
+          <div class="reanalyze-progress">
+            <div style="display:flex; justify-content:space-between; gap:8px;">
+              <span>${escapeHTML(statusMsg)}</span>
+              <strong>${done + 1} / ${queue.length}</strong>
+            </div>
+            <div class="reanalyze-bar-track"><div class="reanalyze-bar-fill" style="width:${pct}%;"></div></div>
+          </div>
+        `;
+      });
       if (res.matches_species === false || res.is_plant === false) {
         mismatchCount++;
         log.aiVerified = false;
@@ -2691,10 +3107,135 @@ async function runBatchReanalyze(includeAlreadyVerified = false) {
 }
 
 /* ===================== NEW / EDIT PLANT ===================== */
+let newPlantMode = 'photo';
+let newPlantPhotoDataUrl = null;
+let newPlantAIResult = null;
+
+function setNewPlantMode(mode) {
+  newPlantMode = mode;
+  const btnPhoto = document.getElementById('mode-btn-photo');
+  const btnName = document.getElementById('mode-btn-name');
+  const photoBox = document.getElementById('new-plant-photo-box');
+  if (btnPhoto && btnName && photoBox) {
+    btnPhoto.className = mode === 'photo' ? 'rx-btn rx-btn-solid' : 'rx-btn rx-btn-surface';
+    btnName.className = mode === 'name' ? 'rx-btn rx-btn-solid' : 'rx-btn rx-btn-surface';
+    photoBox.style.display = mode === 'photo' ? 'block' : 'none';
+  }
+}
+
+function clearNewPlantPhoto() {
+  newPlantPhotoDataUrl = null;
+  newPlantAIResult = null;
+  const wrap = document.getElementById('new-photo-preview-wrap');
+  const img = document.getElementById('new-photo-preview-img');
+  const slot = document.getElementById('new-photo-ai-slot');
+  const cam = document.getElementById('new-photo-cam');
+  const gal = document.getElementById('new-photo-gal');
+  if (wrap) wrap.style.display = 'none';
+  if (img) img.src = '';
+  if (slot) slot.innerHTML = '';
+  if (cam) cam.value = '';
+  if (gal) gal.value = '';
+}
+
+async function handleNewPlantPhotoPick(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  showToast('Optimizando foto...');
+  try {
+    newPlantPhotoDataUrl = await compressImage(file, 900, 0.76);
+    newPlantAIResult = null;
+    document.getElementById('new-photo-preview-img').src = newPlantPhotoDataUrl;
+    document.getElementById('new-photo-preview-wrap').style.display = 'block';
+    await analyzeNewPlantPhoto();
+  } catch {
+    showToast('No se pudo procesar la imagen');
+  }
+}
+
+async function analyzeNewPlantPhoto() {
+  const slot = document.getElementById('new-photo-ai-slot');
+  if (!slot || !newPlantPhotoDataUrl) return;
+
+  if (!hasAnyAIKey()) {
+    slot.innerHTML = `
+      <div class="rx-callout rx-callout-blue" style="padding:10px 12px;">
+        <div class="rx-callout-body" style="font-size:12.5px;">
+          Foto lista. Puedes guardarla así (quedará como <strong>Planta por identificar</strong>) o activar una clave gratuita de <strong>Groq / OpenRouter</strong> en <strong>Nube e IA</strong> para identificarla automáticamente.
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  slot.innerHTML = `<div class="ai-loading"><div class="spinner"></div><span>Identificando especie y estado desde la foto...</span></div>`;
+  try {
+    const draftPlant = {
+      name: document.getElementById('f-name').value.trim() || 'Planta por identificar',
+      sci: document.getElementById('f-sci').value.trim() || 'Por identificar',
+      nickname: document.getElementById('f-nickname').value.trim(),
+      status: 'Info pendiente',
+      notes: ''
+    };
+    const res = await analyzePhotoWithAI(draftPlant, newPlantPhotoDataUrl, 'Evolución general', (statusMsg) => {
+      slot.innerHTML = `<div class="ai-loading"><div class="spinner"></div><span>${escapeHTML(statusMsg)}</span></div>`;
+    });
+    newPlantAIResult = res;
+
+    if (res.is_plant === false) {
+      slot.innerHTML = `
+        <div class="rx-callout rx-callout-red" style="padding:10px 12px;">
+          <div class="rx-callout-body" style="font-size:12.5px;">
+            <strong>No parece ser una planta</strong> (${escapeHTML(res.detected_name || 'objeto no vegetal')}). Sube otra foto o agrega la planta por nombre.
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    const detected = (res.suggested_official_name || res.detected_name || '').trim();
+    if (detected && !document.getElementById('f-name').value.trim()) {
+      document.getElementById('f-name').value = detected;
+    }
+    if (res.detected_scientific && !document.getElementById('f-sci').value.trim()) {
+      document.getElementById('f-sci').value = res.detected_scientific.trim();
+    }
+    if (res.suggested_status) {
+      document.getElementById('f-status').value = res.suggested_status;
+    }
+    if (Array.isArray(res.specific_reasons) && res.specific_reasons.length && res.suggested_status !== 'Saludable') {
+      document.getElementById('f-reason').value = res.specific_reasons.join('; ');
+    }
+    if (res.recommended_action && !document.getElementById('f-notes').value.trim()) {
+      document.getElementById('f-notes').value = res.recommended_action;
+    }
+
+    slot.innerHTML = `
+      <div class="rx-callout rx-callout-jade" style="padding:10px 12px;">
+        <div class="rx-callout-body" style="font-size:12.5px;">
+          <strong>Identificada: ${escapeHTML(detected || 'Planta')}</strong>${res.detected_scientific ? ` <em>(${escapeHTML(res.detected_scientific)})</em>` : ''}${res._provider ? ` <span class="rx-badge rx-badge-sage">${escapeHTML(res._provider)}</span>` : ''}<br />
+          Estado sugerido: <strong>${escapeHTML(res.suggested_status || 'Saludable')}</strong>. Ya puedes tocar <strong>Guardar planta</strong>.
+        </div>
+      </div>
+    `;
+  } catch (err) {
+    slot.innerHTML = `
+      <div class="rx-callout rx-callout-amber" style="padding:10px 12px;">
+        <div class="rx-callout-body" style="font-size:12.5px;">
+          No se pudo identificar automáticamente (${escapeHTML(err.message)}). Igual puedes tocar <strong>Guardar planta</strong> con la foto y reanalizarla después.
+        </div>
+      </div>
+    `;
+  }
+}
+
 function openNewPlantModal() {
   document.getElementById('form-title').textContent = 'Nueva planta';
   document.getElementById('plant-form').reset();
   document.getElementById('f-id').value = '';
+  document.getElementById('new-plant-mode-wrap').style.display = 'block';
+  clearNewPlantPhoto();
+  setNewPlantMode('photo');
   openModal('form-modal');
 }
 
@@ -2704,6 +3245,8 @@ function openEditPlantModal(id) {
   closeModal('detail-modal');
   document.getElementById('form-title').textContent = 'Editar planta';
   document.getElementById('f-id').value = p.id;
+  document.getElementById('new-plant-mode-wrap').style.display = 'none';
+  clearNewPlantPhoto();
   document.getElementById('f-nickname').value = p.nickname || '';
   document.getElementById('f-name').value = p.name;
   document.getElementById('f-sci').value = p.sci || '';
@@ -2718,29 +3261,87 @@ function openEditPlantModal(id) {
 async function savePlantForm(e) {
   e.preventDefault();
   const id = document.getElementById('f-id').value;
+  const nickname = document.getElementById('f-nickname').value.trim();
+  let name = document.getElementById('f-name').value.trim();
+  let sci = document.getElementById('f-sci').value.trim();
+  let status = document.getElementById('f-status').value;
   const reasonRaw = document.getElementById('f-reason').value.trim();
-  const attentionReasons = reasonRaw ? reasonRaw.split(';').map(s => s.trim()).filter(Boolean) : [];
-  const payload = {
-    nickname: document.getElementById('f-nickname').value.trim(),
-    name: document.getElementById('f-name').value.trim(),
-    sci: document.getElementById('f-sci').value.trim(),
-    light: document.getElementById('f-light').value,
-    loc: document.getElementById('f-loc').value,
-    status: document.getElementById('f-status').value,
-    attentionReasons,
-    notes: document.getElementById('f-notes').value.trim()
-  };
+  let attentionReasons = reasonRaw ? reasonRaw.split(';').map(s => s.trim()).filter(Boolean) : [];
+  const notes = document.getElementById('f-notes').value.trim();
 
   if (id) {
+    if (!name && !nickname) {
+      return showToast('Ingresa al menos un nombre o un apodo');
+    }
+    const payload = {
+      nickname,
+      name: name || nickname,
+      sci,
+      light: document.getElementById('f-light').value,
+      loc: document.getElementById('f-loc').value,
+      status,
+      attentionReasons,
+      notes
+    };
     const idx = state.plants.findIndex(x => x.id === id);
     if (idx !== -1) state.plants[idx] = { ...state.plants[idx], ...payload };
   } else {
-    state.plants.unshift({ id: 'planta_' + Date.now(), ...payload, logs: [] });
+    if (!name && !nickname && !newPlantPhotoDataUrl) {
+      return showToast('Escribe un nombre o sube una foto para agregar la planta');
+    }
+
+    if (!name) {
+      if (newPlantAIResult && newPlantAIResult.is_plant !== false && (newPlantAIResult.suggested_official_name || newPlantAIResult.detected_name)) {
+        name = (newPlantAIResult.suggested_official_name || newPlantAIResult.detected_name).trim();
+        if (!sci && newPlantAIResult.detected_scientific) sci = newPlantAIResult.detected_scientific.trim();
+      } else if (nickname) {
+        name = nickname;
+      } else {
+        name = 'Planta por identificar';
+        if (!sci) sci = 'Por identificar';
+        status = 'Info pendiente';
+        if (!attentionReasons.length) attentionReasons = ['Pendiente identificar especie desde la foto inicial'];
+      }
+    }
+
+    const initialLogs = [];
+    if (newPlantPhotoDataUrl) {
+      const logReasons = (newPlantAIResult && Array.isArray(newPlantAIResult.specific_reasons) && newPlantAIResult.specific_reasons.length)
+        ? newPlantAIResult.specific_reasons
+        : attentionReasons;
+      initialLogs.push({
+        id: 'log_' + Date.now(),
+        date: todayISO(),
+        photoTag: 'Evolución general',
+        status,
+        reasons: logReasons,
+        note: (newPlantAIResult && newPlantAIResult.recommended_action) || notes || '',
+        pestReport: null,
+        photo: newPlantPhotoDataUrl,
+        aiVerified: Boolean(newPlantAIResult && newPlantAIResult.is_plant !== false)
+      });
+    }
+
+    const newPlant = {
+      id: 'planta_' + Date.now(),
+      nickname,
+      name,
+      sci,
+      light: document.getElementById('f-light').value,
+      loc: document.getElementById('f-loc').value,
+      status,
+      attentionReasons: status === 'Saludable' ? [] : attentionReasons,
+      notes,
+      logs: initialLogs
+    };
+    state.plants.unshift(newPlant);
   }
+
+  clearNewPlantPhoto();
   await saveLocalState();
   closeModal('form-modal');
   renderPlants();
-  showToast('Planta guardada');
+  showToast(id ? 'Planta actualizada' : 'Planta agregada al balcón');
 }
 
 async function deletePlant(id) {
