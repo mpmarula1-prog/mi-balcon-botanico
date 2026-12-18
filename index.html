@@ -478,6 +478,17 @@
     }
 
     /* ================= BOTTOM NAV (Mobile) ================= */
+    .sr-only-file {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
     .rx-bottom-nav {
       position: fixed;
       bottom: 0; left: 0; right: 0;
@@ -486,8 +497,8 @@
       -webkit-backdrop-filter: blur(12px);
       border-top: 1px solid var(--sage-6);
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      padding: 6px 6px calc(8px + var(--safe-bottom));
+      grid-template-columns: repeat(5, 1fr);
+      padding: 6px 2px calc(8px + var(--safe-bottom));
       z-index: 50;
     }
     .bnav-item {
@@ -939,14 +950,14 @@
         <button class="rx-btn rx-btn-surface" onclick="exportJSON()">Exportar JSON</button>
         <label class="rx-btn rx-btn-surface" style="cursor:pointer;">
           Importar JSON
-          <input type="file" accept=".json" style="display:none;" onchange="importJSON(event)" />
+          <input type="file" accept=".json" class="sr-only-file" onchange="importJSON(event)" />
         </label>
       </div>
     </div>
 
     <!-- Install Guide -->
     <div class="rx-card">
-      <h2 style="margin:0 0 6px; font-size:15px; font-weight:600;">Instalar en el celular</h2>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;"><h2 style="margin:0; font-size:15px; font-weight:600;">Instalar en el celular</h2><span class="rx-badge rx-badge-sage">v5.0</span></div>
       <ul style="margin:0; padding-left:18px; font-size:13px; color:var(--sage-11); line-height:1.6;">
         <li><strong>iPhone (Safari):</strong> Toca <em>Compartir</em> → <em>Agregar a inicio</em>.</li>
         <li><strong>Android (Chrome):</strong> Menú ⋮ → <em>Agregar a la pantalla principal</em>.</li>
@@ -1010,17 +1021,18 @@
           <div class="rx-grid-2" style="margin-bottom:8px;">
             <label class="rx-btn rx-btn-solid rx-btn-sm" style="cursor:pointer;">
               Tomar foto
-              <input type="file" id="new-photo-cam" accept="image/*" capture="environment" style="display:none;" onchange="handleNewPlantPhotoPick(event)" />
+              <input type="file" id="new-photo-cam" accept="image/*" capture="environment" class="sr-only-file" onchange="handleNewPlantPhotoPick(event)" />
             </label>
             <label class="rx-btn rx-btn-surface rx-btn-sm" style="cursor:pointer;">
               Elegir de galería
-              <input type="file" id="new-photo-gal" accept="image/*" style="display:none;" onchange="handleNewPlantPhotoPick(event)" />
+              <input type="file" id="new-photo-gal" accept="image/*" class="sr-only-file" onchange="handleNewPlantPhotoPick(event)" />
             </label>
           </div>
           <div id="new-photo-preview-wrap" style="display:none; margin-top:8px;">
             <img id="new-photo-preview-img" src="" alt="Vista previa" style="width:100%; max-height:210px; object-fit:cover; border-radius:var(--radius-3); border:1px solid var(--sage-6);" />
-            <div style="margin-top:6px; display:flex; justify-content:flex-end;">
+            <div style="margin-top:8px; display:flex; gap:8px; justify-content:space-between; align-items:center;">
               <button type="button" class="rx-btn rx-btn-red rx-btn-sm" onclick="clearNewPlantPhoto()">Quitar foto</button>
+              <button type="submit" class="rx-btn rx-btn-solid rx-btn-sm" style="flex:1;">Guardar planta ahora</button>
             </div>
           </div>
           <div id="new-photo-ai-slot" style="margin-top:8px;"></div>
@@ -1264,8 +1276,14 @@ async function loadLocalState() {
   } catch { return null; }
 }
 
+let _lastLocalMutationAt = 0;
+let _isSyncing = false;
+
 async function saveLocalState(pushCloud = true, preserveTimestamp = false) {
-  if (!preserveTimestamp) state.updatedAt = Date.now();
+  if (!preserveTimestamp) {
+    state.updatedAt = Date.now();
+    _lastLocalMutationAt = state.updatedAt;
+  }
   try {
     const db = await openDB();
     await new Promise((resolve, reject) => {
@@ -1275,7 +1293,7 @@ async function saveLocalState(pushCloud = true, preserveTimestamp = false) {
       tx.onerror = reject;
     });
   } catch (e) { console.warn('IndexedDB error:', e); }
-  if (pushCloud && getSupabaseConfig()) pushToSupabase();
+  if (pushCloud && getSupabaseConfig()) await pushToSupabase();
 }
 
 function createInitialPlants() {
@@ -1360,25 +1378,57 @@ function escapeHTML(str = '') {
 }
 
 /* ===================== IMAGE COMPRESSION ===================== */
-function compressImage(file, maxDim = 900, quality = 0.76) {
+function compressImage(file, maxDim = 800, quality = 0.72) {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        let { width, height } = img;
+    const drawToDataUrl = (img, cleanup) => {
+      try {
+        let width = img.naturalWidth || img.width;
+        let height = img.naturalHeight || img.height;
         if (width > height && width > maxDim) { height = Math.round(height * maxDim / width); width = maxDim; }
         else if (height > maxDim) { width = Math.round(width * maxDim / height); height = maxDim; }
         const canvas = document.createElement('canvas');
-        canvas.width = width; canvas.height = height;
-        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', quality));
-      };
-      img.onerror = reject;
-      img.src = e.target.result;
+        canvas.width = Math.max(1, width);
+        canvas.height = Math.max(1, height);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const out = canvas.toDataURL('image/jpeg', quality);
+        if (cleanup) cleanup();
+        resolve(out);
+      } catch (err) {
+        if (cleanup) cleanup();
+        reject(err);
+      }
     };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
+
+    if (typeof URL !== 'undefined' && URL.createObjectURL) {
+      const objUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => drawToDataUrl(img, () => URL.revokeObjectURL(objUrl));
+      img.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        // Fallback to FileReader if object URL fails
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img2 = new Image();
+          img2.onload = () => drawToDataUrl(img2);
+          img2.onerror = reject;
+          img2.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      };
+      img.src = objUrl;
+    } else {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => drawToDataUrl(img);
+        img.onerror = reject;
+        img.src = e.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    }
   });
 }
 
@@ -1709,6 +1759,7 @@ function applyPlantNameFromAI(plant, aiRes) {
   const plan = getProposedRenameFromAI(plant, aiRes);
   if (!plan) return null;
   plant.name = plan.name;
+  plant.updatedAt = Date.now();
   if (plan.sci) plant.sci = plan.sci;
   if (plan.clearNick) plant.nickname = '';
   return plan.name;
@@ -2295,11 +2346,11 @@ function openPlantDetail(id, carriedPhoto = null, carriedTag = 'Evolución gener
       <div class="rx-grid-2" style="margin-bottom:10px;">
         <label class="rx-btn rx-btn-solid" style="cursor:pointer;">
           Tomar foto
-          <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handlePhotoPick(event)" />
+          <input type="file" accept="image/*" capture="environment" class="sr-only-file" onchange="handlePhotoPick(event)" />
         </label>
         <label class="rx-btn rx-btn-surface" style="cursor:pointer;">
           Elegir de galería
-          <input type="file" accept="image/*" style="display:none;" onchange="handlePhotoPick(event)" />
+          <input type="file" accept="image/*" class="sr-only-file" onchange="handlePhotoPick(event)" />
         </label>
       </div>
 
@@ -2498,7 +2549,7 @@ async function handlePhotoPick(event) {
   if (!file) return;
   showToast('Optimizando foto...');
   try {
-    pendingPhotoDataUrl = await compressImage(file, 900, 0.76);
+    pendingPhotoDataUrl = await compressImage(file, 800, 0.72);
     document.getElementById('photo-preview-img').src = pendingPhotoDataUrl;
     document.getElementById('photo-preview-wrap').style.display = 'block';
     await runPhotoAnalysis();
@@ -2692,6 +2743,7 @@ async function addPlantLog() {
     return showToast('Agrega al menos una foto o una observación');
   }
 
+  p.updatedAt = Date.now();
   p.status = status;
   p.attentionReasons = (status === 'Saludable')
     ? []
@@ -2735,6 +2787,7 @@ async function quickRename(id) {
   const val = prompt(`Nombre personalizado para "${p.name}" (déjalo vacío para quitar el apodo):`, p.nickname || '');
   if (val === null) return;
   p.nickname = val.trim();
+  p.updatedAt = Date.now();
   await saveLocalState();
   renderPlants();
   openPlantDetail(id);
@@ -2754,19 +2807,21 @@ function openCompareModal(plantId) {
   window._cmpGroupIdx = 0;
   window._cmpA = 0;
   window._cmpB = groups[0].photos.length - 1;
-  renderCompareModal(getDisplayName(p));
+  window._cmpPlantName = getDisplayName(p);
+  renderCompareModal();
   openModal('compare-modal');
 }
 
-function selectCompareGroup(idx, plantName) {
+function selectCompareGroup(idx) {
   window._cmpGroupIdx = Number(idx);
   const photos = window._cmpGroups[window._cmpGroupIdx].photos;
   window._cmpA = 0;
   window._cmpB = photos.length - 1;
-  renderCompareModal(plantName);
+  renderCompareModal();
 }
 
-function renderCompareModal(plantName) {
+function renderCompareModal() {
+  const plantName = window._cmpPlantName || 'Planta';
   const groups = window._cmpGroups;
   const activeGroup = groups[window._cmpGroupIdx];
   const photos = activeGroup.photos;
@@ -2792,7 +2847,7 @@ function renderCompareModal(plantName) {
         <label class="rx-label">Grupo de fotos a comparar (misma etiqueta)</label>
         <div class="reason-chip-group">
           ${groups.map((g, i) => `
-            <button type="button" class="photo-tag-chip ${i === window._cmpGroupIdx ? (g.tag === 'Plaga' ? 'active-plaga' : 'active') : ''}" onclick="selectCompareGroup(${i}, '${escapeHTML(plantName)}')">
+            <button type="button" class="photo-tag-chip ${i === window._cmpGroupIdx ? (g.tag === 'Plaga' ? 'active-plaga' : 'active') : ''}" onclick="selectCompareGroup(${i})">
               ${escapeHTML(g.tag)} (${g.photos.length})
             </button>
           `).join('')}
@@ -2803,17 +2858,17 @@ function renderCompareModal(plantName) {
     <div class="rx-grid-2" style="margin-bottom:10px;">
       <div class="rx-field">
         <label class="rx-label">Antes</label>
-        <select class="rx-select" onchange="window._cmpA=Number(this.value); renderCompareModal('${escapeHTML(plantName)}')">${opts(window._cmpA)}</select>
+        <select class="rx-select" onchange="window._cmpA=Number(this.value); renderCompareModal()">${opts(window._cmpA)}</select>
       </div>
       <div class="rx-field">
         <label class="rx-label">Después</label>
-        <select class="rx-select" onchange="window._cmpB=Number(this.value); renderCompareModal('${escapeHTML(plantName)}')">${opts(window._cmpB)}</select>
+        <select class="rx-select" onchange="window._cmpB=Number(this.value); renderCompareModal()">${opts(window._cmpB)}</select>
       </div>
     </div>
 
     <div style="display:flex; gap:6px; margin-bottom:10px;">
-      <button class="rx-btn ${compareMode==='slider'?'rx-btn-solid':'rx-btn-surface'} rx-btn-sm" onclick="compareMode='slider'; renderCompareModal('${escapeHTML(plantName)}')">Deslizador</button>
-      <button class="rx-btn ${compareMode==='side'?'rx-btn-solid':'rx-btn-surface'} rx-btn-sm" onclick="compareMode='side'; renderCompareModal('${escapeHTML(plantName)}')">Lado a lado</button>
+      <button class="rx-btn ${compareMode==='slider'?'rx-btn-solid':'rx-btn-surface'} rx-btn-sm" onclick="compareMode='slider'; renderCompareModal()">Deslizador</button>
+      <button class="rx-btn ${compareMode==='side'?'rx-btn-solid':'rx-btn-surface'} rx-btn-sm" onclick="compareMode='side'; renderCompareModal()">Lado a lado</button>
     </div>
 
     ${compareMode === 'slider' ? `
@@ -3146,7 +3201,7 @@ async function handleNewPlantPhotoPick(event) {
   if (!file) return;
   showToast('Optimizando foto...');
   try {
-    newPlantPhotoDataUrl = await compressImage(file, 900, 0.76);
+    newPlantPhotoDataUrl = await compressImage(file, 800, 0.72);
     newPlantAIResult = null;
     document.getElementById('new-photo-preview-img').src = newPlantPhotoDataUrl;
     document.getElementById('new-photo-preview-wrap').style.display = 'block';
@@ -3261,8 +3316,10 @@ function openEditPlantModal(id) {
   openModal('form-modal');
 }
 
+let _isSavingPlant = false;
 async function savePlantForm(e) {
   e.preventDefault();
+  if (_isSavingPlant) return;
   const id = document.getElementById('f-id').value;
   const nickname = document.getElementById('f-nickname').value.trim();
   let name = document.getElementById('f-name').value.trim();
@@ -3277,6 +3334,7 @@ async function savePlantForm(e) {
       return showToast('Ingresa al menos un nombre o un apodo');
     }
     const payload = {
+      updatedAt: Date.now(),
       nickname,
       name: name || nickname,
       sci,
@@ -3327,6 +3385,7 @@ async function savePlantForm(e) {
 
     const newPlant = {
       id: 'planta_' + Date.now(),
+      updatedAt: Date.now(),
       nickname,
       name,
       sci,
@@ -3340,11 +3399,16 @@ async function savePlantForm(e) {
     state.plants.unshift(newPlant);
   }
 
-  clearNewPlantPhoto();
-  await saveLocalState();
-  closeModal('form-modal');
-  renderPlants();
-  showToast(id ? 'Planta actualizada' : 'Planta agregada al balcón');
+  _isSavingPlant = true;
+  try {
+    clearNewPlantPhoto();
+    await saveLocalState();
+    closeModal('form-modal');
+    renderPlants();
+    showToast(id ? 'Planta actualizada' : 'Planta agregada al balcón');
+  } finally {
+    _isSavingPlant = false;
+  }
 }
 
 async function deletePlant(id) {
@@ -3394,9 +3458,9 @@ function disconnectSupabase() {
 
 async function pushToSupabase() {
   const cfg = getSupabaseConfig();
-  if (!cfg) return;
+  if (!cfg) return false;
   try {
-    await fetch(`${cfg.url}/rest/v1/balcon_sync`, {
+    const res = await fetch(`${cfg.url}/rest/v1/balcon_sync`, {
       method: 'POST',
       headers: {
         'apikey': cfg.key,
@@ -3406,7 +3470,20 @@ async function pushToSupabase() {
       },
       body: JSON.stringify({ room_id: cfg.room, payload: state, updated_at: new Date().toISOString() })
     });
-  } catch (e) { console.warn('Supabase push error:', e); }
+    if (!res.ok) {
+      const errTxt = await res.text().catch(() => '');
+      const stEl = document.getElementById('sb-status');
+      if (stEl) stEl.textContent = `Error al subir a la nube (HTTP ${res.status}). Verifica si el proyecto está activo.`;
+      console.warn('Supabase push failed:', res.status, errTxt);
+      return false;
+    }
+    const stEl = document.getElementById('sb-status');
+    if (stEl) stEl.textContent = `Sincronizado (${new Date().toLocaleTimeString()}) · Código: ${cfg.room}`;
+    return true;
+  } catch (e) {
+    console.warn('Supabase push error:', e);
+    return false;
+  }
 }
 
 function isDefaultUntouchedState(st) {
@@ -3447,24 +3524,35 @@ function mergeStates(local, remote) {
       mergedMap.set(p.id, { ...p, logs: [...(p.logs || [])] });
     } else {
       const target = mergedMap.get(p.id);
+      // Pick per-plant metadata from whichever copy of THIS plant was edited more recently
+      const pIsNewer = (p.updatedAt || 0) > (target.updatedAt || 0);
+      const winner = pIsNewer ? p : target;
+      const loser = pIsNewer ? target : p;
+
+      const mergedPlant = {
+        ...winner,
+        updatedAt: Math.max(target.updatedAt || 0, p.updatedAt || 0)
+      };
+
+      // Never let a placeholder name overwrite a real identified species name
+      if (isPlaceholderPlantName(mergedPlant) && !isPlaceholderPlantName(loser)) {
+        mergedPlant.name = loser.name;
+        if (loser.sci) mergedPlant.sci = loser.sci;
+        if (loser.nickname !== undefined) mergedPlant.nickname = loser.nickname;
+      }
+
       // Merge photo logs from both devices without losing any
       const logMap = new Map();
-      for (const l of (target.logs || [])) {
+      for (const l of (winner.logs || [])) {
         if (!deletedLogs.has(l.id)) logMap.set(l.id, l);
       }
-      for (const l of (p.logs || [])) {
+      for (const l of (loser.logs || [])) {
         if (!deletedLogs.has(l.id) && !logMap.has(l.id)) {
           logMap.set(l.id, l);
         }
       }
-      target.logs = Array.from(logMap.values()).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-
-      // Never let a placeholder name overwrite a real identified species name
-      if (isPlaceholderPlantName(target) && !isPlaceholderPlantName(p)) {
-        target.name = p.name;
-        if (p.sci) target.sci = p.sci;
-        if (p.nickname !== undefined) target.nickname = p.nickname;
-      }
+      mergedPlant.logs = Array.from(logMap.values()).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+      mergedMap.set(p.id, mergedPlant);
     }
   }
 
@@ -3480,12 +3568,17 @@ function mergeStates(local, remote) {
 async function syncNow(notify = false) {
   const cfg = getSupabaseConfig();
   if (!cfg) { if (notify) showToast('Configura Supabase primero'); return; }
+  if (_isSyncing) return;
+  _isSyncing = true;
+  const startedMutationAt = _lastLocalMutationAt;
   try {
     const res = await fetch(`${cfg.url}/rest/v1/balcon_sync?room_id=eq.${encodeURIComponent(cfg.room)}&select=payload`, {
       headers: { 'apikey': cfg.key, 'Authorization': `Bearer ${cfg.key}` }
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const rows = await res.json();
+    // If user modified something locally while fetch was in flight, re-merge safely on next cycle
+    if (_lastLocalMutationAt !== startedMutationAt) return;
     if (rows.length && rows[0].payload) {
       const remote = rows[0].payload;
       const beforeCount = state.plants.length;
@@ -3516,6 +3609,8 @@ async function syncNow(notify = false) {
   } catch {
     document.getElementById('sb-status').textContent = 'Error al conectar con Supabase. Revisa URL, Key y supabase_setup.sql.';
     if (notify) showToast('Error al sincronizar');
+  } finally {
+    _isSyncing = false;
   }
 }
 
@@ -3628,6 +3723,11 @@ async function init() {
     await syncNow(false);
     setInterval(() => syncNow(false), 25000);
   }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && getSupabaseConfig()) {
+      syncNow(false);
+    }
+  });
 
   const plantParam = new URLSearchParams(location.search).get('planta');
   if (plantParam) openPlantDetail(plantParam);
