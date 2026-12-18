@@ -859,7 +859,7 @@
     <div class="toolbar">
       <div class="rx-input-wrap">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-        <input type="search" id="search-input" class="rx-input rx-input-search" placeholder="Buscar planta, apodo, ubicación o síntoma (sin tildes o con errores)..." oninput="renderPlants()" />
+        <input type="search" id="search-input" class="rx-input rx-input-search" placeholder="Buscar planta, apodo, ubicación o síntoma (sin tildes o con errores)..." oninput="debouncedRenderPlants()" />
       </div>
       <div class="filter-scroll" id="filter-row">
         <button class="rx-chip active" data-filter="all" onclick="setFilter('all')">Todas</button>
@@ -972,6 +972,7 @@
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button class="rx-btn rx-btn-surface" onclick="exportJSON(this)">Exportar JSON</button>
         <button class="rx-btn rx-btn-soft" onclick="exportJSONLight(this)">Exportar JSON sin fotos</button>
+        <button class="rx-btn rx-btn-solid" onclick="exportMarkdownForNotebook(this)">Exportar para cuaderno (.md)</button>
         <label class="rx-btn rx-btn-surface" style="cursor:pointer;">
           Importar JSON
           <input type="file" accept=".json" class="sr-only-file" onchange="importJSON(event)" />
@@ -981,7 +982,7 @@
 
     <!-- Install Guide -->
     <div class="rx-card">
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;"><h2 style="margin:0; font-size:15px; font-weight:600;">Instalar en el celular</h2><span class="rx-badge rx-badge-sage">v5.9</span></div>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;"><h2 style="margin:0; font-size:15px; font-weight:600;">Instalar en el celular</h2><span class="rx-badge rx-badge-sage">v6.0</span></div>
       <ul style="margin:0; padding-left:18px; font-size:13px; color:var(--sage-11); line-height:1.6;">
         <li><strong>iPhone (Safari):</strong> Toca <em>Compartir</em> → <em>Agregar a inicio</em>.</li>
         <li><strong>Android (Chrome):</strong> Menú ⋮ → <em>Agregar a la pantalla principal</em>.</li>
@@ -1257,8 +1258,10 @@ const COMMON_PESTS_GUIDE = {
 
 /* ===================== STATE & INDEXEDDB ===================== */
 const DB_NAME = 'MiBalconBotanicoDB';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_NAME = 'app_state';
+const PHOTO_STORE = 'photos';
+const IDB_PHOTO_REF_PREFIX = '__idb_photo__:';
 
 let state = {
   plants: [],
@@ -1272,10 +1275,12 @@ let weatherData = { temp: null, hum: null, rain: 0, code: 0, desc: 'Cargando...'
 let currentFilter = 'all';
 let activePlantId = null;
 let pendingPhotoDataUrl = null;
+let pendingThumbDataUrl = null;
 let pendingAIResult = null;
 let pendingPestReport = null;
 let selectedPhotoTag = 'Evolución general';
 let selectedDiagnosticReasons = new Set();
+const _savedPhotoIdsInIDB = new Set();
 
 function openDB() {
   return new Promise((resolve, reject) => {
@@ -1283,6 +1288,7 @@ function openDB() {
     req.onupgradeneeded = (e) => {
       const db = e.target.result;
       if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
+      if (!db.objectStoreNames.contains(PHOTO_STORE)) db.createObjectStore(PHOTO_STORE);
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -1292,12 +1298,50 @@ function openDB() {
 async function loadLocalState() {
   try {
     const db = await openDB();
-    return await new Promise((resolve) => {
+    const main = await new Promise((resolve) => {
       const tx = db.transaction(STORE_NAME, 'readonly');
       const req = tx.objectStore(STORE_NAME).get('main');
       req.onsuccess = () => resolve(req.result || null);
       req.onerror = () => resolve(null);
     });
+    if (!main || !Array.isArray(main.plants)) return main;
+
+    // Hydrate photos from separate PHOTO_STORE
+    const photoMap = new Map();
+    if (db.objectStoreNames.contains(PHOTO_STORE)) {
+      await new Promise((resolve) => {
+        const tx = db.transaction(PHOTO_STORE, 'readonly');
+        const store = tx.objectStore(PHOTO_STORE);
+        const curReq = store.openCursor();
+        curReq.onsuccess = (ev) => {
+          const cursor = ev.target.result;
+          if (cursor) {
+            photoMap.set(cursor.key, cursor.value);
+            _savedPhotoIdsInIDB.add(cursor.key);
+            cursor.continue();
+          } else {
+            resolve();
+          }
+        };
+        curReq.onerror = () => resolve();
+      });
+    }
+
+    for (const p of main.plants) {
+      for (const l of (p.logs || [])) {
+        if (typeof l.photo === 'string' && l.photo.startsWith(IDB_PHOTO_REF_PREFIX)) {
+          const refKey = l.photo.slice(IDB_PHOTO_REF_PREFIX.length);
+          const stored = photoMap.get(refKey);
+          if (stored) {
+            l.photo = typeof stored === 'string' ? stored : (stored.photo || null);
+            if (stored.thumb && !l.thumb) l.thumb = stored.thumb;
+          } else {
+            l.photo = null;
+          }
+        }
+      }
+    }
+    return main;
   } catch { return null; }
 }
 
@@ -1311,10 +1355,46 @@ async function saveLocalState(pushCloud = true, preserveTimestamp = false) {
   }
   try {
     const db = await openDB();
+    const activePhotoIds = new Set();
+    const newPhotosToWrite = [];
+
+    const lightState = {
+      ...state,
+      plants: (state.plants || []).map(p => ({
+        ...p,
+        logs: (p.logs || []).map(l => {
+          if (l.photo && !l.photo.startsWith(IDB_PHOTO_REF_PREFIX) && !isPhotoRef(l.photo)) {
+            activePhotoIds.add(l.id);
+            if (!_savedPhotoIdsInIDB.has(l.id)) {
+              newPhotosToWrite.push({ id: l.id, photo: l.photo, thumb: l.thumb || null });
+            }
+            return { ...l, photo: IDB_PHOTO_REF_PREFIX + l.id };
+          }
+          return l;
+        })
+      }))
+    };
+
+    const orphanPhotoIds = Array.from(_savedPhotoIdsInIDB).filter(id => !activePhotoIds.has(id));
+
     await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).put(state, 'main');
-      tx.oncomplete = resolve;
+      const stores = db.objectStoreNames.contains(PHOTO_STORE) ? [STORE_NAME, PHOTO_STORE] : [STORE_NAME];
+      const tx = db.transaction(stores, 'readwrite');
+      tx.objectStore(STORE_NAME).put(lightState, 'main');
+      if (stores.includes(PHOTO_STORE)) {
+        const pStore = tx.objectStore(PHOTO_STORE);
+        for (const item of newPhotosToWrite) {
+          pStore.put({ photo: item.photo, thumb: item.thumb }, item.id);
+        }
+        for (const oldId of orphanPhotoIds) {
+          pStore.delete(oldId);
+        }
+      }
+      tx.oncomplete = () => {
+        for (const item of newPhotosToWrite) _savedPhotoIdsInIDB.add(item.id);
+        for (const oldId of orphanPhotoIds) _savedPhotoIdsInIDB.delete(oldId);
+        resolve();
+      };
       tx.onerror = reject;
     });
   } catch (e) { console.warn('IndexedDB error:', e); }
@@ -2100,9 +2180,24 @@ function findMatchingPlantInInventory(detectedName = '', detectedSci = '', exclu
 }
 
 /* ===================== WEATHER (OPEN-METEO) ===================== */
-async function fetchWeather() {
+const WEATHER_CACHE_TTL_MS = 45 * 60 * 1000;
+
+async function fetchWeather(force = false) {
   const { lat, lon, name } = state.weatherLoc || { name: 'Medellín', lat: 6.2442, lon: -75.5812 };
   document.getElementById('w-city').textContent = name;
+  const locKey = `${Number(lat).toFixed(2)},${Number(lon).toFixed(2)}`;
+
+  if (!force) {
+    try {
+      const cached = JSON.parse(localStorage.getItem('balcon_weather_cache') || 'null');
+      if (cached && cached.locKey === locKey && (Date.now() - cached.ts) < WEATHER_CACHE_TTL_MS && cached.data) {
+        weatherData = cached.data;
+        renderWeather();
+        return;
+      }
+    } catch {}
+  }
+
   try {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code&daily=precipitation_sum&timezone=auto&forecast_days=1`;
     const res = await fetch(url);
@@ -2114,6 +2209,9 @@ async function fetchWeather() {
       code: data.current.weather_code,
       desc: weatherCodeDesc(data.current.weather_code)
     };
+    try {
+      localStorage.setItem('balcon_weather_cache', JSON.stringify({ locKey, ts: Date.now(), data: weatherData }));
+    } catch {}
     renderWeather();
   } catch {
     document.getElementById('w-desc').textContent = 'Sin conexión al clima';
@@ -2159,7 +2257,7 @@ async function useMyLocation(btn = null) {
     navigator.geolocation.getCurrentPosition(async (pos) => {
       state.weatherLoc = { name: 'Mi ubicación', lat: pos.coords.latitude, lon: pos.coords.longitude };
       await saveLocalState(false);
-      await fetchWeather();
+      await fetchWeather(true);
       showToast('Ubicación actualizada');
       resolve();
     }, () => {
@@ -2180,7 +2278,7 @@ async function changeCityPrompt(btn = null) {
       const r = data.results[0];
       state.weatherLoc = { name: r.name, lat: r.latitude, lon: r.longitude };
       await saveLocalState(false);
-      await fetchWeather();
+      await fetchWeather(true);
       showToast(`Clima actualizado a ${r.name}`);
     } catch { showToast('Error buscando ciudad'); }
   });
@@ -2345,6 +2443,12 @@ function getPlantSearchScore(plant, rawQuery) {
   return totalScore;
 }
 
+let _searchDebounceTimer = null;
+function debouncedRenderPlants() {
+  clearTimeout(_searchDebounceTimer);
+  _searchDebounceTimer = setTimeout(() => renderPlants(), 150);
+}
+
 function renderPlants() {
   const q = (document.getElementById('search-input').value || '').trim();
   let alertCount = 0, urgentCount = 0, pendingCount = 0;
@@ -2407,7 +2511,7 @@ function renderPlants() {
     return `
       <article class="plant-card" onclick="openPlantDetail('${p.id}')">
         <div class="plant-cover">
-          ${latest ? `<img src="${latest.photo}" alt="${escapeHTML(getDisplayName(p))}" loading="lazy" />` : `
+          ${latest ? `<img src="${latest.thumb || latest.photo}" alt="${escapeHTML(getDisplayName(p))}" loading="lazy" />` : `
             <div class="cover-empty">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
               <span>Subir foto</span>
@@ -2469,7 +2573,7 @@ function renderAlerts() {
   dbadge.style.display = count > 0 ? 'inline-flex' : 'none';
 
   const thumb = (latest) => latest
-    ? `<img class="alert-thumb" src="${latest.photo}" alt="" />`
+    ? `<img class="alert-thumb" src="${latest.thumb || latest.photo}" alt="" />`
     : `<div class="alert-thumb"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/></svg></div>`;
 
   document.getElementById('alerts-visual').innerHTML = visualAlerts.length ? visualAlerts.map(({ p, latest, reasons }) => `
@@ -2950,7 +3054,12 @@ async function handlePhotoPick(event) {
   if (!file) return;
   showToast('Optimizando foto...');
   try {
-    pendingPhotoDataUrl = await compressImage(file, 800, 0.72);
+    const [fullUrl, thumbUrl] = await Promise.all([
+      compressImage(file, 800, 0.72),
+      compressImage(file, 280, 0.65)
+    ]);
+    pendingPhotoDataUrl = fullUrl;
+    pendingThumbDataUrl = thumbUrl;
     document.getElementById('photo-preview-img').src = pendingPhotoDataUrl;
     document.getElementById('photo-preview-wrap').style.display = 'block';
     await runPhotoAnalysis();
@@ -3125,6 +3234,7 @@ async function runPhotoAnalysis() {
 
 function discardPendingPhoto() {
   pendingPhotoDataUrl = null;
+  pendingThumbDataUrl = null;
   pendingAIResult = null;
   pendingPestReport = null;
   document.getElementById('photo-preview-wrap').style.display = 'none';
@@ -3179,6 +3289,7 @@ async function addPlantLog(btn = null) {
     note,
     pestReport: selectedPhotoTag === 'Plaga' ? pendingPestReport : null,
     photo: pendingPhotoDataUrl || null,
+    thumb: pendingThumbDataUrl || null,
     aiVerified: Boolean(pendingAIResult && pendingAIResult.is_plant !== false)
   });
 
@@ -3191,6 +3302,26 @@ async function addPlantLog(btn = null) {
   });
 }
 
+async function deleteSupabasePhotoRows(logIds = []) {
+  const cfg = getSupabaseConfig();
+  if (!cfg || !logIds.length) return;
+  for (const logId of logIds) {
+    try {
+      const key = getPhotoRefKey(cfg.room, logId);
+      await fetchWithTimeout(
+        `${cfg.url}/rest/v1/balcon_sync?room_id=eq.${encodeURIComponent(key)}`,
+        {
+          method: 'DELETE',
+          headers: { 'apikey': cfg.key, 'Authorization': `Bearer ${cfg.key}` }
+        },
+        12000
+      );
+    } catch (e) {
+      console.warn('Error deleting remote photo row:', logId, e);
+    }
+  }
+}
+
 async function deleteLog(plantId, logId, btn = null) {
   if (!confirm('¿Eliminar esta entrada del historial?')) return;
   return withButtonLoading(btn, 'Borrando...', async () => {
@@ -3198,6 +3329,7 @@ async function deleteLog(plantId, logId, btn = null) {
     if (!p) return;
     p.logs = (p.logs || []).filter(l => l.id !== logId);
     state.deletedLogIds = Array.from(new Set([...(state.deletedLogIds || []), logId]));
+    await deleteSupabasePhotoRows([logId]);
     await saveLocalState();
     renderPlants();
     openPlantDetail(plantId);
@@ -3624,6 +3756,7 @@ async function runBatchReanalyze(includeAlreadyVerified = false, btn = null) {
 /* ===================== NEW / EDIT PLANT ===================== */
 let newPlantMode = 'photo';
 let newPlantPhotoDataUrl = null;
+let newPlantThumbDataUrl = null;
 let newPlantAIResult = null;
 
 function setNewPlantMode(mode) {
@@ -3640,6 +3773,7 @@ function setNewPlantMode(mode) {
 
 function clearNewPlantPhoto() {
   newPlantPhotoDataUrl = null;
+  newPlantThumbDataUrl = null;
   newPlantAIResult = null;
   const wrap = document.getElementById('new-photo-preview-wrap');
   const img = document.getElementById('new-photo-preview-img');
@@ -3658,7 +3792,12 @@ async function handleNewPlantPhotoPick(event) {
   if (!file) return;
   showToast('Optimizando foto...');
   try {
-    newPlantPhotoDataUrl = await compressImage(file, 800, 0.72);
+    const [fullUrl, thumbUrl] = await Promise.all([
+      compressImage(file, 800, 0.72),
+      compressImage(file, 280, 0.65)
+    ]);
+    newPlantPhotoDataUrl = fullUrl;
+    newPlantThumbDataUrl = thumbUrl;
     newPlantAIResult = null;
     document.getElementById('new-photo-preview-img').src = newPlantPhotoDataUrl;
     document.getElementById('new-photo-preview-wrap').style.display = 'block';
@@ -3836,6 +3975,7 @@ async function savePlantForm(e) {
         note: (newPlantAIResult && newPlantAIResult.recommended_action) || notes || '',
         pestReport: null,
         photo: newPlantPhotoDataUrl,
+        thumb: newPlantThumbDataUrl || null,
         aiVerified: Boolean(newPlantAIResult && newPlantAIResult.is_plant !== false)
       });
     }
@@ -3874,8 +4014,14 @@ async function savePlantForm(e) {
 async function deletePlant(id, btn = null) {
   if (!confirm('¿Seguro que quieres eliminar esta planta y todas sus fotos?')) return;
   return withButtonLoading(btn, 'Eliminando...', async () => {
+    const target = state.plants.find(x => x.id === id);
+    const logIds = (target?.logs || []).map(l => l.id).filter(Boolean);
     state.plants = state.plants.filter(x => x.id !== id);
     state.deletedPlantIds = Array.from(new Set([...(state.deletedPlantIds || []), id]));
+    if (logIds.length) {
+      state.deletedLogIds = Array.from(new Set([...(state.deletedLogIds || []), ...logIds]));
+      await deleteSupabasePhotoRows(logIds);
+    }
     await saveLocalState();
     closeModal('detail-modal');
     renderPlants();
@@ -4297,12 +4443,13 @@ function buildExportPayload(includePhotos = true) {
     logs: (p.logs || []).map(l => ({
       ...l,
       photo: includePhotos ? (l.photo || null) : null,
+      thumb: includePhotos ? (l.thumb || null) : null,
       photoStripped: !includePhotos && Boolean(l.photo)
     }))
   }));
   return {
     exportedAt: new Date().toISOString(),
-    appVersion: 'v5.9',
+    appVersion: 'v6.0',
     plantCount: plants.length,
     includesPhotos: includePhotos,
     plants,
@@ -4357,6 +4504,93 @@ async function exportJSON(btn = null) {
 
 async function exportJSONLight(btn = null) {
   return withButtonLoading(btn, 'Exportando...', () => downloadOrShareJSON(buildExportPayload(false), '_sin_fotos'));
+}
+
+function buildMarkdownForNotebook() {
+  const ori = getOrientationLabel(state.balconyOrientation || 'poniente');
+  const city = state.weatherLoc?.name || 'Medellín';
+  const lines = [
+    `# Mi Balcón Botánico — Reporte para Cuaderno (${todayISO()})`,
+    '',
+    `- **Total de plantas:** ${state.plants.length}`,
+    `- **Orientación del balcón:** ${ori}`,
+    `- **Clima de referencia (${city}):** ${weatherData.temp !== null ? weatherData.temp + '°C' : '--'}, humedad ${weatherData.hum !== null ? weatherData.hum + '%' : '--'}, lluvia hoy ${weatherData.rain || 0} mm`,
+    ''
+  ];
+
+  const groups = [
+    { title: '1. Prioridad Alta — Urgente', items: [] },
+    { title: '2. Prioridad Media — Requiere atención / En observación', items: [] },
+    { title: '3. Por identificar (Info pendiente)', items: [] },
+    { title: '4. Saludables con foto pendiente (+30 días o sin foto)', items: [] },
+    { title: '5. Saludables al día', items: [] }
+  ];
+
+  for (const p of (state.plants || [])) {
+    const ps = getPhotoStatus(p);
+    if (p.status === 'Urgente') groups[0].items.push(p);
+    else if (p.status === 'Requiere atención' || p.status === 'En observación') groups[1].items.push(p);
+    else if (p.status === 'Info pendiente') groups[2].items.push(p);
+    else if (ps.alert) groups[3].items.push(p);
+    else groups[4].items.push(p);
+  }
+
+  for (const g of groups) {
+    if (!g.items.length) continue;
+    lines.push(`## ${g.title} (${g.items.length})`, '');
+    for (const p of g.items) {
+      const ps = getPhotoStatus(p);
+      const reasons = getPlantActiveReasons(p);
+      const rec = buildDetailedPlantRecommendations(p);
+      const title = p.nickname ? `${p.nickname} (${p.name})` : p.name;
+      lines.push(`### ${title}${p.sci ? ` — *${p.sci}*` : ''}`);
+      lines.push(`- **Estado:** ${p.status} | **Ubicación:** ${p.loc} | **Luz:** ${getLightLabel(p.light)} | **Foto:** ${ps.label}`);
+      if (reasons.length) lines.push(`- **Motivos actuales:** ${reasons.join('; ')}`);
+      if (p.notes) lines.push(`- **Notas:** ${p.notes}`);
+      lines.push(`- **Luz y poniente:** ${rec.lightRec}`);
+      lines.push(`- **Riego:** ${rec.waterRec}`);
+      lines.push(`- **Sustrato:** ${rec.soilRec}`);
+      lines.push('');
+    }
+  }
+  return lines.join('\n');
+}
+
+async function exportMarkdownForNotebook(btn = null) {
+  return withButtonLoading(btn, 'Generando .md...', async () => {
+    const md = buildMarkdownForNotebook();
+    const filename = `cuaderno_balcon_${todayISO()}.md`;
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+
+    try {
+      if (navigator.share && navigator.canShare) {
+        const file = new File([blob], filename, { type: 'text/markdown' });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: 'Reporte Mi Balcón Botánico',
+            text: `Resumen priorizado de ${state.plants.length} plantas`
+          });
+          showToast('Reporte .md listo para compartir');
+          return;
+        }
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 1000);
+    showToast(`Reporte para cuaderno descargado (${state.plants.length} plantas · ${(md.length / 1024).toFixed(1)} KB)`);
+  });
 }
 
 function importJSON(e) {
