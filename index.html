@@ -948,6 +948,7 @@
       </p>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button class="rx-btn rx-btn-surface" onclick="exportJSON()">Exportar JSON</button>
+        <button class="rx-btn rx-btn-soft" onclick="exportJSONLight()">Exportar JSON sin fotos</button>
         <label class="rx-btn rx-btn-surface" style="cursor:pointer;">
           Importar JSON
           <input type="file" accept=".json" class="sr-only-file" onchange="importJSON(event)" />
@@ -957,7 +958,7 @@
 
     <!-- Install Guide -->
     <div class="rx-card">
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;"><h2 style="margin:0; font-size:15px; font-weight:600;">Instalar en el celular</h2><span class="rx-badge rx-badge-sage">v5.5</span></div>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;"><h2 style="margin:0; font-size:15px; font-weight:600;">Instalar en el celular</h2><span class="rx-badge rx-badge-sage">v5.6</span></div>
       <ul style="margin:0; padding-left:18px; font-size:13px; color:var(--sage-11); line-height:1.6;">
         <li><strong>iPhone (Safari):</strong> Toca <em>Compartir</em> → <em>Agregar a inicio</em>.</li>
         <li><strong>Android (Chrome):</strong> Menú ⋮ → <em>Agregar a la pantalla principal</em>.</li>
@@ -4030,12 +4031,33 @@ function copyPlantLink(id) {
 }
 
 /* ===================== EXPORT / IMPORT JSON ===================== */
-async function exportJSON() {
-  const filename = `respaldo_balcon_${todayISO()}.json`;
-  const jsonStr = JSON.stringify(state, null, 2);
+function buildExportPayload(includePhotos = true) {
+  const plants = (state.plants || []).map(p => ({
+    ...p,
+    logs: (p.logs || []).map(l => ({
+      ...l,
+      photo: includePhotos ? (l.photo || null) : null,
+      photoStripped: !includePhotos && Boolean(l.photo)
+    }))
+  }));
+  return {
+    exportedAt: new Date().toISOString(),
+    appVersion: 'v5.6',
+    plantCount: plants.length,
+    includesPhotos: includePhotos,
+    plants,
+    deletedPlantIds: state.deletedPlantIds || [],
+    deletedLogIds: state.deletedLogIds || [],
+    updatedAt: state.updatedAt || Date.now(),
+    weatherLoc: state.weatherLoc || { name: 'Medellín', lat: 6.2442, lon: -75.5812 }
+  };
+}
+
+async function downloadOrShareJSON(payload, suffix = '') {
+  const filename = `respaldo_balcon_${todayISO()}${suffix}.json`;
+  const jsonStr = JSON.stringify(payload, null, 2);
   const blob = new Blob([jsonStr], { type: 'application/json' });
 
-  // On iPhone / Ecosia, native Share Sheet avoids WKWebView broken 4KB blob downloads
   try {
     if (navigator.share && navigator.canShare) {
       const file = new File([blob], filename, { type: 'application/json' });
@@ -4043,9 +4065,9 @@ async function exportJSON() {
         await navigator.share({
           files: [file],
           title: 'Respaldo Mi Balcón Botánico',
-          text: `Respaldo de ${state.plants.length} plantas`
+          text: `Respaldo de ${payload.plants.length} plantas`
         });
-        showToast('Respaldo listo para compartir o guardar');
+        showToast(`Respaldo listo (${payload.plants.length} plantas)`);
         return;
       }
     }
@@ -4063,7 +4085,18 @@ async function exportJSON() {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   }, 1000);
-  showToast(`Respaldo JSON descargado (${(jsonStr.length / 1024).toFixed(0)} KB)`);
+  const sizeLabel = jsonStr.length >= 1024 * 1024
+    ? `${(jsonStr.length / (1024 * 1024)).toFixed(2)} MB`
+    : `${(jsonStr.length / 1024).toFixed(0)} KB`;
+  showToast(`JSON descargado (${payload.plants.length} plantas · ${sizeLabel})`);
+}
+
+async function exportJSON() {
+  await downloadOrShareJSON(buildExportPayload(true), '');
+}
+
+async function exportJSONLight() {
+  await downloadOrShareJSON(buildExportPayload(false), '_sin_fotos');
 }
 
 function importJSON(e) {
@@ -4074,10 +4107,16 @@ function importJSON(e) {
     try {
       const parsed = JSON.parse(ev.target.result);
       if (!Array.isArray(parsed.plants)) throw new Error();
-      state = parsed;
+      state = {
+        plants: parsed.plants,
+        deletedPlantIds: Array.isArray(parsed.deletedPlantIds) ? parsed.deletedPlantIds : [],
+        deletedLogIds: Array.isArray(parsed.deletedLogIds) ? parsed.deletedLogIds : [],
+        updatedAt: parsed.updatedAt || Date.now(),
+        weatherLoc: parsed.weatherLoc || state.weatherLoc || { name: 'Medellín', lat: 6.2442, lon: -75.5812 }
+      };
       await saveLocalState();
       renderPlants();
-      showToast('Respaldo importado');
+      showToast(`Respaldo importado (${state.plants.length} plantas)`);
     } catch { showToast('Archivo JSON no válido'); }
   };
   reader.readAsText(file);
