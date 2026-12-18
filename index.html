@@ -797,7 +797,15 @@
         Humedad <strong id="w-hum">--%</strong> · Lluvia hoy <strong id="w-rain">-- mm</strong>
       </div>
     </div>
-    <div style="display:flex; gap:6px;">
+    <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+      <select id="balcony-orientation" class="rx-select" style="width:auto; height:28px; padding:0 8px; font-size:12px;" onchange="setBalconyOrientation(this.value)" title="Orientación del balcón respecto al poniente">
+        <option value="poniente">Poniente (Oeste)</option>
+        <option value="oriente">Oriente (Sol mañana)</option>
+        <option value="norte">Norte</option>
+        <option value="sur">Sur</option>
+        <option value="esquina">Esquina / Mixta</option>
+        <option value="pendiente">Orientación sin definir</option>
+      </select>
       <button class="rx-btn rx-btn-surface rx-btn-sm" onclick="useMyLocation()">Mi ubicación</button>
       <button class="rx-btn rx-btn-surface rx-btn-sm" onclick="changeCityPrompt()">Ciudad</button>
     </div>
@@ -958,7 +966,7 @@
 
     <!-- Install Guide -->
     <div class="rx-card">
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;"><h2 style="margin:0; font-size:15px; font-weight:600;">Instalar en el celular</h2><span class="rx-badge rx-badge-sage">v5.6</span></div>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;"><h2 style="margin:0; font-size:15px; font-weight:600;">Instalar en el celular</h2><span class="rx-badge rx-badge-sage">v5.8</span></div>
       <ul style="margin:0; padding-left:18px; font-size:13px; color:var(--sage-11); line-height:1.6;">
         <li><strong>iPhone (Safari):</strong> Toca <em>Compartir</em> → <em>Agregar a inicio</em>.</li>
         <li><strong>Android (Chrome):</strong> Menú ⋮ → <em>Agregar a la pantalla principal</em>.</li>
@@ -1242,6 +1250,7 @@ let state = {
   deletedPlantIds: [],
   deletedLogIds: [],
   updatedAt: 0,
+  balconyOrientation: 'poniente',
   weatherLoc: { name: 'Medellín', lat: 6.2442, lon: -75.5812 }
 };
 let weatherData = { temp: null, hum: null, rain: 0, code: 0, desc: 'Cargando...' };
@@ -1737,12 +1746,13 @@ function isPlaceholderPlantName(plant) {
 }
 
 function getProposedRenameFromAI(plant, aiRes) {
-  if (!plant || !aiRes || aiRes.is_plant === false || aiRes.matches_species === false) return null;
+  if (!plant || !aiRes || aiRes.is_plant === false) return null;
   const proposedName = (aiRes.suggested_official_name || aiRes.detected_name || '').trim();
   if (!proposedName || /maceta|por identificar|por confirmar/i.test(proposedName)) return null;
 
   const hasPotNickname = Boolean(plant.nickname && /maceta/i.test(plant.nickname));
-  const shouldRename = aiRes.should_rename_plant === true || isPlaceholderPlantName(plant);
+  const isMismatch = aiRes.matches_species === false;
+  const shouldRename = isMismatch || aiRes.should_rename_plant === true || isPlaceholderPlantName(plant);
   if (!shouldRename) return null;
 
   const nameChanged = proposedName.toLowerCase() !== (plant.name || '').toLowerCase();
@@ -1768,6 +1778,7 @@ function applyPlantNameFromAI(plant, aiRes) {
 
 function buildAnalysisPrompt(plant, photoTag = 'Evolución general') {
   const isUnidentified = isPlaceholderPlantName(plant);
+  const orientationLabel = getOrientationLabel(state.balconyOrientation || 'poniente');
 
   if (photoTag === 'Plaga') {
     return `Eres un fitopatólogo y botánico experto analizando una foto con etiqueta "Plaga" de una planta de balcón.
@@ -1776,6 +1787,7 @@ La ficha corresponde a:
 - Nombre científico: "${plant.sci || 'No especificado'}"
 - Notas de la planta: "${plant.notes || ''}"
 - ¿Ficha pendiente de identificar?: ${isUnidentified ? 'SÍ' : 'NO'}
+- Orientación del balcón: ${orientationLabel}
 
 Analiza la foto enfocándote en:
 1) Verificar si la imagen corresponde a esta planta (ten en cuenta que si es un acercamiento/macro de una hoja o tallo con plaga, no marques mismatch salvo que sea claramente OTRA especie distinta o un objeto no vegetal).
@@ -2081,7 +2093,7 @@ function renderWeather() {
 
   const adv = document.getElementById('w-advice');
   adv.className = 'weather-note';
-  const msgs = [];
+  const msgs = [getOrientationWeatherNote(state.balconyOrientation || 'poniente')];
   if (weatherData.rain > 3) {
     adv.classList.add('rain');
     msgs.push('Lluvia fuerte hoy: revisa que no quede agua estancada en platos de la baranda exterior.');
@@ -2453,6 +2465,140 @@ function renderAlerts() {
 }
 
 /* ===================== PLANT DETAIL DIALOG ===================== */
+/* ===================== DETAILED RECOMMENDATIONS & PONIENTE ENGINE ===================== */
+function getOrientationLabel(ori = 'poniente') {
+  const map = {
+    poniente: 'Poniente (Oeste · sol fuerte de tarde)',
+    oriente: 'Oriente (Este · sol suave de mañana)',
+    norte: 'Norte',
+    sur: 'Sur',
+    esquina: 'Esquina / Exposición mixta',
+    pendiente: 'Sin definir'
+  };
+  return map[ori] || map.poniente;
+}
+
+function setBalconyOrientation(val) {
+  state.balconyOrientation = val || 'poniente';
+  saveLocalState(false);
+  renderWeather();
+  if (activePlantId && document.getElementById('detail-modal')?.classList.contains('open')) {
+    openPlantDetail(activePlantId);
+  }
+  showToast(`Orientación: ${getOrientationLabel(state.balconyOrientation)}`);
+}
+
+function getOrientationWeatherNote(ori) {
+  const temp = weatherData.temp;
+  const hum = weatherData.hum;
+  const rain = weatherData.rain || 0;
+  const hot = temp !== null && temp >= 27;
+  const dry = hum !== null && hum < 55;
+
+  if (ori === 'poniente') {
+    if (rain > 3) return 'Poniente con lluvia hoy: el golpe térmico de tarde baja, pero vigila platos con agua estancada y hongos.';
+    if (hot || dry) return 'Poniente activo: el sol directo de la tarde (2–6 p. m.) quema hojas tiernas y seca rápido las macetas.';
+    return 'Poniente: vigila el pico de radiación de la tarde para evitar quemaduras en follaje sensible.';
+  }
+  if (ori === 'oriente') {
+    return 'Oriente: sol suave de mañana ideal para aclimatación; menor riesgo de golpe de calor al final de la tarde.';
+  }
+  if (ori === 'esquina') {
+    return 'Esquina mixta: combina luz de mañana y cruce de tarde; rota las macetas para crecimiento parejo.';
+  }
+  if (ori === 'norte' || ori === 'sur') {
+    return `Orientación ${getOrientationLabel(ori)}: luz más pareja pero menos directa; prioriza sustratos aireados y evita encharcar.`;
+  }
+  return 'Define la orientación del balcón para afinar la protección frente al poniente.';
+}
+
+function buildDetailedPlantRecommendations(plant) {
+  const ori = state.balconyOrientation || 'poniente';
+  const hay = `${plant.name || ''} ${plant.sci || ''} ${plant.nickname || ''} ${plant.notes || ''}`.toLowerCase();
+  const isSucculent = /kalanchoe|crassula|jade|suculenta|echeveria|graptopetalum|oreja de gato|rosario|curio|sansevieria|lengua de tigre|aloe/i.test(hay);
+  const isOrchid = /orquidea|phalaenopsis|cattleya/i.test(hay);
+  const isHerb = /albahaca|romero|oregano|incienso|menta|hierbabuena|ocimum|salvia|plectranthus/i.test(hay);
+  const isShadeLeaf = /gloxinia|begonia|anturio|zamioculca|pilea|cinta|mala madre|bromelia|tradescantia|coleo|ciclamen/i.test(hay);
+  const isRoseOrCrown = /rosal|rosa|corona de cristo|euphorbia/i.test(hay);
+
+  const ps = getPhotoStatus(plant);
+  const reasons = getPlantActiveReasons(plant);
+  const latestLog = (plant.logs || []).slice().sort((a, b) => b.date.localeCompare(a.date))[0];
+
+  // 1. Luz y poniente
+  let lightRec = '';
+  if (ori === 'poniente') {
+    if (plant.light === 'sol' && (isRoseOrCrown || isHerb || isSucculent)) {
+      lightRec = isSucculent
+        ? 'En poniente tolera sol directo, pero aclimatación gradual: si ves bordes rojizos/blancos o arrugas tras la tarde, pon malla sombra ligera o retrásala 30–50 cm.'
+        : 'En poniente el sol de 2–6 p. m. puede deshidratar o quemar brotes; si se marchita al atardecer, muévela a zona protegida o filtra la tarde.';
+    } else if (plant.light === 'intermedio') {
+      lightRec = 'Evita dejarla expuesta de lleno al poniente sin filtro: busca sol de mañana o un costado donde reciba luz rebotada.';
+    } else {
+      lightRec = 'Manténla lejos del impacto directo del poniente (usa semisombra/pared interior del balcón); el sol vespertino quema rápido sus hojas.';
+    }
+  } else if (ori === 'oriente') {
+    lightRec = plant.light === 'indirecta'
+      ? 'El sol de mañana es suave, pero si pega directo sobre hojas delicadas conviene filtrar con cortina o distancia.'
+      : 'La orientación oriente encaja muy bien con su demanda de luz; revisa que no quede tapada por barandas opacas.';
+  } else {
+    lightRec = `Luz configurada como ${getLightLabel(plant.light).toLowerCase()} bajo orientación ${getOrientationLabel(ori).toLowerCase()}; ajusta distancia a la baranda según el brillo real.`;
+  }
+
+  // 2. Riego y drenaje
+  let waterRec = 'Comprueba los primeros 2–3 cm del sustrato con el dedo antes de regar.';
+  if (isOrchid) {
+    waterRec = 'Riego por inmersión o aclarado sin encharcar la corona; evita que quede agua estancada entre hojas.';
+  } else if (isSucculent) {
+    waterRec = 'Espacia los riegos hasta que el sustrato esté seco por completo; en poniente cálido riega al caer la tarde, nunca al mediodía.';
+  } else if (isHerb) {
+    waterRec = 'Mantén humedad moderada sin compactar; si comparte maceta (como romero/rosario), prioriza drenaje rápido.';
+  } else if (isShadeLeaf) {
+    waterRec = 'Sustrato ligeramente húmedo pero aireado; vacía el plato a los 15 min y no mojes hojas aterciopeladas (ej. gloxinia).';
+  }
+  if ((weatherData.rain || 0) > 3 && (plant.loc || '').toLowerCase().includes('exterior')) {
+    waterRec += ' Hoy hay lluvia relevante: suspende el riego manual y revisa platos exteriores.';
+  }
+
+  // 3. Sustrato y maceta
+  let soilRec = 'Asegura orificios de drenaje libres y mezcla suelta.';
+  if (isOrchid) soilRec = 'Usa corteza de pino/carbón aireada; nunca tierra negra compacta.';
+  else if (isSucculent) soilRec = 'Sustrato muy drenante (añade perlita, piedra pómez o arena gruesa) para evitar pudrición radicular.';
+  else if (isHerb || isRoseOrCrown) soilRec = 'Mezcla franca con materia orgánica y buen drenaje; renueva la capa superior si está apelmazada.';
+
+  // 4. Poda, plagas y seguimiento
+  const careBullets = [];
+  if (latestLog?.pestReport?.steps?.length) {
+    careBullets.push(`Plaga activa (${latestLog.pestReport.name}): ${latestLog.pestReport.steps[0]}`);
+  } else if (isShadeLeaf || isRoseOrCrown) {
+    careBullets.push('Revisa envés de hojas y brotes cada semana por cochinilla, pulgón u oídio; desinfecta tijeras antes de podar.');
+  } else {
+    careBullets.push('Retira hojas secas o flores agotadas desde la base para estimular brotes sanos.');
+  }
+  if (ps.alert) {
+    careBullets.push(`Control visual pendiente (${ps.label}): sube una foto reciente para comparar evolución y confirmar estado.`);
+  }
+  if (reasons.length) {
+    careBullets.push(`Atiende primero: ${reasons.join(' · ')}.`);
+  }
+
+  // 5. Prioridad inmediata
+  const priority = plant.status === 'Urgente'
+    ? 'Alta (acción hoy)'
+    : (plant.status === 'Requiere atención' || plant.status === 'En observación' || ps.type === 'warn')
+      ? 'Media (esta semana)'
+      : 'Baja (mantenimiento)';
+
+  return {
+    priority,
+    orientationLabel: getOrientationLabel(ori),
+    lightRec,
+    waterRec,
+    soilRec,
+    careBullets
+  };
+}
+
 function openPlantDetail(id, carriedPhoto = null, carriedTag = 'Evolución general') {
   const p = state.plants.find(x => x.id === id);
   if (!p) return;
@@ -2505,6 +2651,26 @@ function openPlantDetail(id, carriedPhoto = null, carriedTag = 'Evolución gener
         <strong>Referencia de cuidados:</strong> ${escapeHTML(p.notes || 'Sin notas registradas.')}
       </div>
     </div>
+
+    ${(() => {
+      const rec = buildDetailedPlantRecommendations(p);
+      return `
+        <div class="rx-card" style="background:var(--sage-2); margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            <strong style="font-size:13.5px;">Plan de cuidados detallado</strong>
+            <span class="rx-badge ${p.status === 'Urgente' ? 'rx-badge-red' : (p.status === 'Requiere atención' || p.status === 'En observación' ? 'rx-badge-amber' : 'rx-badge-jade')}">Prioridad: ${escapeHTML(rec.priority)}</span>
+          </div>
+          <div style="font-size:12.5px; line-height:1.5; color:var(--sage-12); display:flex; flex-direction:column; gap:6px;">
+            <div><strong>Luz y poniente (${escapeHTML(rec.orientationLabel)}):</strong> ${escapeHTML(rec.lightRec)}</div>
+            <div><strong>Riego:</strong> ${escapeHTML(rec.waterRec)}</div>
+            <div><strong>Sustrato y maceta:</strong> ${escapeHTML(rec.soilRec)}</div>
+            <ul style="margin:2px 0 0; padding-left:18px; color:var(--sage-11);">
+              ${rec.careBullets.map(b => `<li>${escapeHTML(b)}</li>`).join('')}
+            </ul>
+          </div>
+        </div>
+      `;
+    })()}
 
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
       ${comparableGroups.length > 0 ? `<button class="rx-btn rx-btn-soft rx-btn-sm" onclick="openCompareModal('${p.id}')">Comparar Antes y Después (${comparableGroups.length === 1 ? escapeHTML(comparableGroups[0].tag) : comparableGroups.length + ' etiquetas'})</button>` : ''}
@@ -2778,6 +2944,21 @@ async function runPhotoAnalysis() {
 
     if (res.matches_species === false || res.is_plant === false) {
       const suggestedPlant = findMatchingPlantInInventory(res.detected_name, res.detected_scientific, p.id);
+      const isRealPlant = res.is_plant !== false;
+      const renamePlan = isRealPlant ? getProposedRenameFromAI(p, res) : null;
+
+      if (isRealPlant) {
+        const st = res.suggested_status || 'Saludable';
+        document.getElementById('log-status').value = st;
+        onLogStatusChange();
+        if (Array.isArray(res.specific_reasons)) {
+          selectedDiagnosticReasons = new Set(res.specific_reasons);
+        }
+        if (res.recommended_action) {
+          document.getElementById('log-note').value = res.recommended_action;
+        }
+      }
+
       slot.innerHTML = `
         <div class="rx-callout rx-callout-red" style="margin-bottom:12px;">
           <div class="rx-callout-body">
@@ -2785,15 +2966,17 @@ async function runPhotoAnalysis() {
             <div style="margin-top:4px;">
               Lo que aparece en la foto parece ser: <strong>${escapeHTML(res.detected_name || 'otra especie / no es una planta')}</strong>${res.detected_scientific ? ` <em>(${escapeHTML(res.detected_scientific)})</em>` : ''}.
               ${res.mismatch_explanation ? `<br />${escapeHTML(res.mismatch_explanation)}` : ''}
+              ${renamePlan ? `<div style="margin-top:5px; color:var(--sage-12);"><strong>La foto tiene prioridad:</strong> si guardas, el nombre de esta ficha se actualizará a <strong>${escapeHTML(renamePlan.name)}</strong>${renamePlan.sci ? ` <em>(${escapeHTML(renamePlan.sci)})</em>` : ''}.</div>` : ''}
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
+              ${isRealPlant ? `<button type="button" class="rx-btn rx-btn-solid rx-btn-sm" onclick="addPlantLog()">Guardar y actualizar nombre</button>` : ''}
               <button type="button" class="rx-btn rx-btn-red-solid rx-btn-sm" onclick="discardPendingPhoto()">Descartar foto</button>
               ${suggestedPlant ? `<button type="button" class="rx-btn rx-btn-surface rx-btn-sm" onclick="movePhotoToPlant('${suggestedPlant.id}')">Mover a ficha de ${escapeHTML(getDisplayName(suggestedPlant))}</button>` : ''}
             </div>
           </div>
         </div>
       `;
-      showToast('Alerta: la foto no coincide con esta planta');
+      showToast(isRealPlant ? 'Alerta: especie distinta — al guardar se actualizará el nombre' : 'Alerta: la foto no parece ser una planta');
       return;
     }
 
@@ -2909,8 +3092,8 @@ async function addPlantLog() {
   const p = state.plants.find(x => x.id === activePlantId);
   if (!p) return;
 
-  if (pendingAIResult && (pendingAIResult.matches_species === false || pendingAIResult.is_plant === false)) {
-    const proceed = confirm(`La IA detectó que esta foto parece ser de "${pendingAIResult.detected_name}" y NO de "${p.name}". ¿Seguro que quieres guardarla en esta ficha de todos modos?`);
+  if (pendingAIResult && pendingAIResult.is_plant === false) {
+    const proceed = confirm(`La IA detectó que esta imagen no parece ser una planta ("${pendingAIResult.detected_name || 'objeto no vegetal'}"). ¿Seguro que quieres guardarla en esta ficha de todos modos?`);
     if (!proceed) return;
   }
 
@@ -2942,7 +3125,7 @@ async function addPlantLog() {
     note,
     pestReport: selectedPhotoTag === 'Plaga' ? pendingPestReport : null,
     photo: pendingPhotoDataUrl || null,
-    aiVerified: Boolean(pendingAIResult && pendingAIResult.matches_species === true)
+    aiVerified: Boolean(pendingAIResult && pendingAIResult.is_plant !== false)
   });
 
   const renamedTo = applyPlantNameFromAI(p, pendingAIResult);
@@ -3171,17 +3354,31 @@ async function reanalyzeSingleLog(plantId, logId) {
   showToast(`Reanalizando foto de ${getDisplayName(plant)}...`);
   try {
     const res = await analyzePhotoWithAI(plant, log.photo, log.photoTag || 'Evolución general', (m) => showToast(m));
-    if (res.matches_species === false || res.is_plant === false) {
+    if (res.is_plant === false) {
       log.aiVerified = false;
-      log.reasons = [`Alerta de especie: la foto parece ser de "${res.detected_name || 'otra planta'}" y no de "${plant.name}".`];
+      log.reasons = [`Alerta: la imagen no parece ser una planta ("${res.detected_name || 'objeto no vegetal'}").`];
       plant.status = 'Requiere atención';
       plant.attentionReasons = log.reasons;
       await saveLocalState();
       renderPlants();
       openPlantDetail(plantId);
-      showToast(`Alerta: esta foto no corresponde a ${plant.name}`);
+      showToast('Alerta: esta imagen no parece ser una planta');
       return;
     }
+
+    const oldName = plant.name;
+    const wasMismatch = res.matches_species === false;
+    const renamedTo = applyAIResultToPlantAndLog(plant, log, res, { allowNameRedefine: true });
+    if (wasMismatch && renamedTo) {
+      log.aiVerified = true;
+    }
+    await saveLocalState();
+    renderPlants();
+    openPlantDetail(plantId);
+    showToast(wasMismatch && renamedTo
+      ? `Alerta: no coincidía con "${oldName}". Nombre actualizado a "${renamedTo}"`
+      : (renamedTo ? `Nombre actualizado a "${renamedTo}" y estado revisado` : 'Estado y recomendaciones actualizados'));
+    return;
 
     const renamedTo = applyAIResultToPlantAndLog(plant, log, res, { allowNameRedefine: true });
     await saveLocalState();
@@ -3942,6 +4139,7 @@ function mergeStates(local, remote) {
     deletedPlantIds: Array.from(deletedPlants),
     deletedLogIds: Array.from(deletedLogs),
     updatedAt: Math.max(local.updatedAt || 0, remote.updatedAt || 0),
+    balconyOrientation: primary.balconyOrientation || secondary.balconyOrientation || local.balconyOrientation || remote.balconyOrientation || 'poniente',
     weatherLoc: primary.weatherLoc || secondary.weatherLoc || { name: 'Medellín', lat: 6.2442, lon: -75.5812 }
   };
 }
@@ -4042,7 +4240,7 @@ function buildExportPayload(includePhotos = true) {
   }));
   return {
     exportedAt: new Date().toISOString(),
-    appVersion: 'v5.6',
+    appVersion: 'v5.8',
     plantCount: plants.length,
     includesPhotos: includePhotos,
     plants,
@@ -4182,6 +4380,8 @@ async function init() {
     await saveLocalState(false, true);
   }
 
+  const oriEl = document.getElementById('balcony-orientation');
+  if (oriEl) oriEl.value = state.balconyOrientation || 'poniente';
   loadSupabaseInputs();
   loadAIInputs();
   renderPlants();
