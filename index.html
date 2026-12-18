@@ -213,6 +213,21 @@
       text-decoration: none;
     }
     .rx-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+    .rx-btn:disabled, .rx-btn.is-loading {
+      opacity: 0.72;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+    .btn-spinner {
+      width: 13px;
+      height: 13px;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.65s linear infinite;
+      flex-shrink: 0;
+      display: inline-block;
+    }
     .rx-btn-solid { background: var(--jade-9); color: #fff; }
     .rx-btn-solid:hover { background: var(--jade-10); }
     .rx-btn-soft { background: var(--jade-3); color: var(--jade-11); }
@@ -806,8 +821,8 @@
         <option value="esquina">Esquina / Mixta</option>
         <option value="pendiente">Orientación sin definir</option>
       </select>
-      <button class="rx-btn rx-btn-surface rx-btn-sm" onclick="useMyLocation()">Mi ubicación</button>
-      <button class="rx-btn rx-btn-surface rx-btn-sm" onclick="changeCityPrompt()">Ciudad</button>
+      <button class="rx-btn rx-btn-surface rx-btn-sm" onclick="useMyLocation(this)">Mi ubicación</button>
+      <button class="rx-btn rx-btn-surface rx-btn-sm" onclick="changeCityPrompt(this)">Ciudad</button>
     </div>
     <div class="weather-note" id="w-advice">Consultando condiciones actuales del balcón...</div>
   </section>
@@ -912,9 +927,9 @@
 
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button class="rx-btn rx-btn-solid" onclick="saveAIConfig()">Guardar claves</button>
-        <button class="rx-btn rx-btn-surface" onclick="testGroqConfig()">Probar Groq</button>
-        <button class="rx-btn rx-btn-surface" onclick="testOpenRouterConfig()">Probar OpenRouter</button>
-        <button class="rx-btn rx-btn-surface" onclick="testAIConfig()">Probar Gemini</button>
+        <button class="rx-btn rx-btn-surface" onclick="testGroqConfig(this)">Probar Groq</button>
+        <button class="rx-btn rx-btn-surface" onclick="testOpenRouterConfig(this)">Probar OpenRouter</button>
+        <button class="rx-btn rx-btn-surface" onclick="testAIConfig(this)">Probar Gemini</button>
         <button class="rx-btn rx-btn-red rx-btn-sm" onclick="clearAIConfig()">Quitar todas</button>
         <button class="rx-btn rx-btn-soft" onclick="openBatchReanalyzeModal()">Reanalizar fotos</button>
       </div>
@@ -940,8 +955,8 @@
         <input id="sb-room" class="rx-input" placeholder="balcon-principal" />
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="rx-btn rx-btn-solid" onclick="saveSupabaseConfig()">Conectar y sincronizar</button>
-        <button class="rx-btn rx-btn-surface" onclick="syncNow(true)">Sincronizar ahora</button>
+        <button class="rx-btn rx-btn-solid" onclick="saveSupabaseConfig(this)">Conectar y sincronizar</button>
+        <button class="rx-btn rx-btn-surface" onclick="syncNow(true, this)">Sincronizar ahora</button>
         <button class="rx-btn rx-btn-soft" onclick="copyShareConfigLink()">Copiar enlace de invitación</button>
         <button class="rx-btn rx-btn-red rx-btn-sm" onclick="disconnectSupabase()">Desconectar</button>
       </div>
@@ -955,8 +970,8 @@
         Descarga una copia completa de tus plantas, apodos, fotos e historial, o restaura un respaldo anterior.
       </p>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="rx-btn rx-btn-surface" onclick="exportJSON()">Exportar JSON</button>
-        <button class="rx-btn rx-btn-soft" onclick="exportJSONLight()">Exportar JSON sin fotos</button>
+        <button class="rx-btn rx-btn-surface" onclick="exportJSON(this)">Exportar JSON</button>
+        <button class="rx-btn rx-btn-soft" onclick="exportJSONLight(this)">Exportar JSON sin fotos</button>
         <label class="rx-btn rx-btn-surface" style="cursor:pointer;">
           Importar JSON
           <input type="file" accept=".json" class="sr-only-file" onchange="importJSON(event)" />
@@ -966,7 +981,7 @@
 
     <!-- Install Guide -->
     <div class="rx-card">
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;"><h2 style="margin:0; font-size:15px; font-weight:600;">Instalar en el celular</h2><span class="rx-badge rx-badge-sage">v5.8</span></div>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;"><h2 style="margin:0; font-size:15px; font-weight:600;">Instalar en el celular</h2><span class="rx-badge rx-badge-sage">v5.9</span></div>
       <ul style="margin:0; padding-left:18px; font-size:13px; color:var(--sage-11); line-height:1.6;">
         <li><strong>iPhone (Safari):</strong> Toca <em>Compartir</em> → <em>Agregar a inicio</em>.</li>
         <li><strong>Android (Chrome):</strong> Menú ⋮ → <em>Agregar a la pantalla principal</em>.</li>
@@ -1383,6 +1398,29 @@ function showToast(msg) {
   clearTimeout(showToast._t);
   showToast._t = setTimeout(() => el.classList.remove('show'), 2800);
 }
+
+async function withButtonLoading(btn, loadingText, asyncFn) {
+  if (!btn) return await asyncFn();
+  if (btn.dataset.loading === '1') return;
+  btn.dataset.loading = '1';
+  const prevHtml = btn.innerHTML;
+  const prevDisabled = btn.disabled;
+  btn.disabled = true;
+  btn.classList.add('is-loading');
+  btn.setAttribute('aria-busy', 'true');
+  btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span><span>${escapeHTML(loadingText)}</span>`;
+  try {
+    return await asyncFn();
+  } finally {
+    if (document.body.contains(btn)) {
+      btn.innerHTML = prevHtml;
+      btn.disabled = prevDisabled;
+      btn.classList.remove('is-loading');
+      btn.removeAttribute('aria-busy');
+    }
+    delete btn.dataset.loading;
+  }
+}
 function escapeHTML(str = '') {
   return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
 }
@@ -1565,7 +1603,8 @@ async function getOpenRouterFreeVisionModels() {
   return preferred;
 }
 
-async function testGroqConfig() {
+async function testGroqConfig(btn = null) {
+  return withButtonLoading(btn, 'Probando Groq...', async () => {
   const gk = (document.getElementById('groq-key')?.value || '').trim() || getGroqKey();
   if (!gk) return showToast('Ingresa primero tu Groq API Key (gsk_...)');
   document.getElementById('ai-status').textContent = 'Probando Prioridad 1 (Groq Vision gratis)...';
@@ -1601,9 +1640,11 @@ async function testGroqConfig() {
     document.getElementById('ai-status').textContent = `No se pudo conectar con Groq (${e.message}). Revisa tu clave en console.groq.com/keys.`;
     showToast('Error verificando Groq');
   }
+  });
 }
 
-async function testOpenRouterConfig() {
+async function testOpenRouterConfig(btn = null) {
+  return withButtonLoading(btn, 'Probando OpenRouter...', async () => {
   const ork = (document.getElementById('or-key')?.value || '').trim() || getOpenRouterKey();
   if (!ork) return showToast('Ingresa primero tu OpenRouter API Key (sk-or-...)');
   document.getElementById('ai-status').textContent = 'Buscando modelos :free con visión en OpenRouter...';
@@ -1641,9 +1682,11 @@ async function testOpenRouterConfig() {
     document.getElementById('ai-status').textContent = `No se pudo conectar con OpenRouter (${e.message}). Revisa tu clave en openrouter.ai/keys.`;
     showToast('Error verificando OpenRouter');
   }
+  });
 }
 
-async function testAIConfig() {
+async function testAIConfig(btn = null) {
+  return withButtonLoading(btn, 'Probando Gemini...', async () => {
   const k = document.getElementById('ai-key').value.trim() || getGeminiKey();
   if (!k) return showToast('Ingresa primero tu Gemini API Key');
   document.getElementById('ai-status').textContent = 'Probando respaldo opcional (Gemini)...';
@@ -1673,6 +1716,7 @@ async function testAIConfig() {
     document.getElementById('ai-status').textContent = `Gemini no respondió (${e.message}). Usa Groq u OpenRouter (:free) como prioridad 1 y 2.`;
     showToast('Error verificando Gemini');
   }
+  });
 }
 
 async function getGeminiCandidateModels(apiKey) {
@@ -2108,30 +2152,38 @@ function renderWeather() {
   adv.textContent = msgs.length ? msgs.join(' ') : 'Condiciones estables hoy en tu balcón.';
 }
 
-function useMyLocation() {
+async function useMyLocation(btn = null) {
   if (!navigator.geolocation) return showToast('Tu navegador no soporta geolocalización');
-  showToast('Obteniendo ubicación...');
-  navigator.geolocation.getCurrentPosition(async (pos) => {
-    state.weatherLoc = { name: 'Mi ubicación', lat: pos.coords.latitude, lon: pos.coords.longitude };
-    await saveLocalState(false);
-    fetchWeather();
-    showToast('Ubicación actualizada');
-  }, () => showToast('No se obtuvo permiso de ubicación'));
+  return withButtonLoading(btn, 'Ubicando...', () => new Promise((resolve) => {
+    showToast('Obteniendo ubicación...');
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      state.weatherLoc = { name: 'Mi ubicación', lat: pos.coords.latitude, lon: pos.coords.longitude };
+      await saveLocalState(false);
+      await fetchWeather();
+      showToast('Ubicación actualizada');
+      resolve();
+    }, () => {
+      showToast('No se obtuvo permiso de ubicación');
+      resolve();
+    });
+  }));
 }
 
-async function changeCityPrompt() {
+async function changeCityPrompt(btn = null) {
   const city = prompt('Escribe tu ciudad (ej. Medellín, Bogotá, Cali):', state.weatherLoc?.name || 'Medellín');
   if (!city || !city.trim()) return;
-  try {
-    const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city.trim())}&count=1&language=es`);
-    const data = await res.json();
-    if (!data.results || !data.results.length) return showToast('Ciudad no encontrada');
-    const r = data.results[0];
-    state.weatherLoc = { name: r.name, lat: r.latitude, lon: r.longitude };
-    await saveLocalState(false);
-    fetchWeather();
-    showToast(`Clima actualizado a ${r.name}`);
-  } catch { showToast('Error buscando ciudad'); }
+  return withButtonLoading(btn, 'Buscando...', async () => {
+    try {
+      const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city.trim())}&count=1&language=es`);
+      const data = await res.json();
+      if (!data.results || !data.results.length) return showToast('Ciudad no encontrada');
+      const r = data.results[0];
+      state.weatherLoc = { name: r.name, lat: r.latitude, lon: r.longitude };
+      await saveLocalState(false);
+      await fetchWeather();
+      showToast(`Clima actualizado a ${r.name}`);
+    } catch { showToast('Error buscando ciudad'); }
+  });
 }
 
 /* ===================== RENDER PLANTS ===================== */
@@ -2740,7 +2792,7 @@ function openPlantDetail(id, carriedPhoto = null, carriedTag = 'Evolución gener
         <textarea id="log-note" class="rx-textarea" placeholder="Ej. Hojas firmes y brote nuevo; o describe exactamente qué síntoma ves..."></textarea>
       </div>
 
-      <button id="save-log-btn" class="rx-btn rx-btn-solid" style="width:100%;" onclick="addPlantLog()">Guardar foto en historial</button>
+      <button id="save-log-btn" class="rx-btn rx-btn-solid" style="width:100%;" onclick="addPlantLog(this)">Guardar foto en historial</button>
     </div>
 
     <div class="section-heading">Historial visual (${(p.logs || []).length})</div>
@@ -2757,8 +2809,8 @@ function openPlantDetail(id, carriedPhoto = null, carriedTag = 'Evolución gener
               ${l.aiVerified ? `<span class="rx-badge rx-badge-jade">IA verificada</span>` : ''}
             </div>
             <div style="display:flex; gap:6px; flex-shrink:0;">
-              ${l.photo ? `<button class="rx-btn rx-btn-surface rx-btn-sm" onclick="reanalyzeSingleLog('${p.id}', '${l.id}')">Reanalizar</button>` : ''}
-              <button class="rx-btn rx-btn-red rx-btn-sm" onclick="deleteLog('${p.id}', '${l.id}')">Borrar</button>
+              ${l.photo ? `<button class="rx-btn rx-btn-surface rx-btn-sm" onclick="reanalyzeSingleLog('${p.id}', '${l.id}', this)">Reanalizar</button>` : ''}
+              <button class="rx-btn rx-btn-red rx-btn-sm" onclick="deleteLog('${p.id}', '${l.id}', this)">Borrar</button>
             </div>
           </div>
           ${l.pestReport ? `
@@ -2790,7 +2842,7 @@ function openPlantDetail(id, carriedPhoto = null, carriedTag = 'Evolución gener
 
     <div class="divider"></div>
     <div style="text-align:right;">
-      <button class="rx-btn rx-btn-red rx-btn-sm" onclick="deletePlant('${p.id}')">Eliminar ficha</button>
+      <button class="rx-btn rx-btn-red rx-btn-sm" onclick="deletePlant('${p.id}', this)">Eliminar ficha</button>
     </div>
   `;
 
@@ -2969,7 +3021,7 @@ async function runPhotoAnalysis() {
               ${renamePlan ? `<div style="margin-top:5px; color:var(--sage-12);"><strong>La foto tiene prioridad:</strong> si guardas, el nombre de esta ficha se actualizará a <strong>${escapeHTML(renamePlan.name)}</strong>${renamePlan.sci ? ` <em>(${escapeHTML(renamePlan.sci)})</em>` : ''}.</div>` : ''}
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
-              ${isRealPlant ? `<button type="button" class="rx-btn rx-btn-solid rx-btn-sm" onclick="addPlantLog()">Guardar y actualizar nombre</button>` : ''}
+              ${isRealPlant ? `<button type="button" class="rx-btn rx-btn-solid rx-btn-sm" onclick="addPlantLog(this)">Guardar y actualizar nombre</button>` : ''}
               <button type="button" class="rx-btn rx-btn-red-solid rx-btn-sm" onclick="discardPendingPhoto()">Descartar foto</button>
               ${suggestedPlant ? `<button type="button" class="rx-btn rx-btn-surface rx-btn-sm" onclick="movePhotoToPlant('${suggestedPlant.id}')">Mover a ficha de ${escapeHTML(getDisplayName(suggestedPlant))}</button>` : ''}
             </div>
@@ -3088,7 +3140,9 @@ function movePhotoToPlant(targetPlantId) {
   showToast('Foto movida a la ficha correcta');
 }
 
-async function addPlantLog() {
+async function addPlantLog(btn = null) {
+  const targetBtn = btn || document.getElementById('save-log-btn');
+  return withButtonLoading(targetBtn, 'Guardando...', async () => {
   const p = state.plants.find(x => x.id === activePlantId);
   if (!p) return;
 
@@ -3134,17 +3188,20 @@ async function addPlantLog() {
   renderPlants();
   openPlantDetail(p.id);
   showToast(renamedTo ? `Ficha actualizada a "${renamedTo}" y foto guardada` : 'Foto y diagnóstico guardados');
+  });
 }
 
-async function deleteLog(plantId, logId) {
+async function deleteLog(plantId, logId, btn = null) {
   if (!confirm('¿Eliminar esta entrada del historial?')) return;
-  const p = state.plants.find(x => x.id === plantId);
-  if (!p) return;
-  p.logs = (p.logs || []).filter(l => l.id !== logId);
-  state.deletedLogIds = Array.from(new Set([...(state.deletedLogIds || []), logId]));
-  await saveLocalState();
-  renderPlants();
-  openPlantDetail(plantId);
+  return withButtonLoading(btn, 'Borrando...', async () => {
+    const p = state.plants.find(x => x.id === plantId);
+    if (!p) return;
+    p.logs = (p.logs || []).filter(l => l.id !== logId);
+    state.deletedLogIds = Array.from(new Set([...(state.deletedLogIds || []), logId]));
+    await saveLocalState();
+    renderPlants();
+    openPlantDetail(plantId);
+  });
 }
 
 async function quickRename(id) {
@@ -3340,7 +3397,7 @@ function applyAIResultToPlantAndLog(plant, log, aiRes, { allowNameRedefine = tru
   return renamedTo;
 }
 
-async function reanalyzeSingleLog(plantId, logId) {
+async function reanalyzeSingleLog(plantId, logId, btn = null) {
   if (!hasAnyAIKey()) {
     showToast('Configura una clave de IA (Gemini o Groq) en Nube e IA primero');
     closeModal('detail-modal');
@@ -3351,43 +3408,38 @@ async function reanalyzeSingleLog(plantId, logId) {
   const log = plant?.logs?.find(x => x.id === logId);
   if (!plant || !log || !log.photo) return;
 
-  showToast(`Reanalizando foto de ${getDisplayName(plant)}...`);
-  try {
-    const res = await analyzePhotoWithAI(plant, log.photo, log.photoTag || 'Evolución general', (m) => showToast(m));
-    if (res.is_plant === false) {
-      log.aiVerified = false;
-      log.reasons = [`Alerta: la imagen no parece ser una planta ("${res.detected_name || 'objeto no vegetal'}").`];
-      plant.status = 'Requiere atención';
-      plant.attentionReasons = log.reasons;
+  return withButtonLoading(btn, 'Reanalizando...', async () => {
+    showToast(`Reanalizando foto de ${getDisplayName(plant)}...`);
+    try {
+      const res = await analyzePhotoWithAI(plant, log.photo, log.photoTag || 'Evolución general', (m) => showToast(m));
+      if (res.is_plant === false) {
+        log.aiVerified = false;
+        log.reasons = [`Alerta: la imagen no parece ser una planta ("${res.detected_name || 'objeto no vegetal'}").`];
+        plant.status = 'Requiere atención';
+        plant.attentionReasons = log.reasons;
+        await saveLocalState();
+        renderPlants();
+        openPlantDetail(plantId);
+        showToast('Alerta: esta imagen no parece ser una planta');
+        return;
+      }
+
+      const oldName = plant.name;
+      const wasMismatch = res.matches_species === false;
+      const renamedTo = applyAIResultToPlantAndLog(plant, log, res, { allowNameRedefine: true });
+      if (wasMismatch && renamedTo) {
+        log.aiVerified = true;
+      }
       await saveLocalState();
       renderPlants();
       openPlantDetail(plantId);
-      showToast('Alerta: esta imagen no parece ser una planta');
-      return;
+      showToast(wasMismatch && renamedTo
+        ? `Alerta: no coincidía con "${oldName}". Nombre actualizado a "${renamedTo}"`
+        : (renamedTo ? `Nombre actualizado a "${renamedTo}" y estado revisado` : 'Estado y recomendaciones actualizados'));
+    } catch (err) {
+      showToast('Error al reanalizar: ' + err.message);
     }
-
-    const oldName = plant.name;
-    const wasMismatch = res.matches_species === false;
-    const renamedTo = applyAIResultToPlantAndLog(plant, log, res, { allowNameRedefine: true });
-    if (wasMismatch && renamedTo) {
-      log.aiVerified = true;
-    }
-    await saveLocalState();
-    renderPlants();
-    openPlantDetail(plantId);
-    showToast(wasMismatch && renamedTo
-      ? `Alerta: no coincidía con "${oldName}". Nombre actualizado a "${renamedTo}"`
-      : (renamedTo ? `Nombre actualizado a "${renamedTo}" y estado revisado` : 'Estado y recomendaciones actualizados'));
-    return;
-
-    const renamedTo = applyAIResultToPlantAndLog(plant, log, res, { allowNameRedefine: true });
-    await saveLocalState();
-    renderPlants();
-    openPlantDetail(plantId);
-    showToast(renamedTo ? `Nombre actualizado a "${renamedTo}" y estado revisado` : 'Estado y recomendaciones actualizados');
-  } catch (err) {
-    showToast('Error al reanalizar: ' + err.message);
-  }
+  });
 }
 
 function openBatchReanalyzeModal() {
@@ -3432,10 +3484,10 @@ function openBatchReanalyzeModal() {
       </div>
 
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
-        <button id="btn-run-unverified" class="rx-btn rx-btn-solid" onclick="runBatchReanalyze(false)" ${unverified.length === 0 ? 'disabled' : ''}>
+        <button id="btn-run-unverified" class="rx-btn rx-btn-solid" onclick="runBatchReanalyze(false, this)" ${unverified.length === 0 ? 'disabled' : ''}>
           Reanalizar pendientes (${unverified.length})
         </button>
-        <button id="btn-run-all" class="rx-btn rx-btn-surface" onclick="runBatchReanalyze(true)" ${allPhotos.length === 0 ? 'disabled' : ''}>
+        <button id="btn-run-all" class="rx-btn rx-btn-surface" onclick="runBatchReanalyze(true, this)" ${allPhotos.length === 0 ? 'disabled' : ''}>
           Reanalizar todas las fotos (${allPhotos.length})
         </button>
       </div>
@@ -3447,7 +3499,8 @@ function openBatchReanalyzeModal() {
   openModal('reanalyze-modal');
 }
 
-async function runBatchReanalyze(includeAlreadyVerified = false) {
+async function runBatchReanalyze(includeAlreadyVerified = false, btn = null) {
+  return withButtonLoading(btn, 'Analizando...', async () => {
   const allPhotos = getAllSavedPhotos();
   const fullQueue = includeAlreadyVerified ? allPhotos : allPhotos.filter(x => !x.aiVerified);
   if (!fullQueue.length) return showToast('No hay fotos para reanalizar');
@@ -3565,6 +3618,7 @@ async function runBatchReanalyze(includeAlreadyVerified = false) {
   }
   if (btnAll) btnAll.disabled = false;
   showToast('Tanda de reanálisis completada');
+  });
 }
 
 /* ===================== NEW / EDIT PLANT ===================== */
@@ -3802,26 +3856,31 @@ async function savePlantForm(e) {
     state.plants.unshift(newPlant);
   }
 
+  const submitBtn = e.submitter || document.querySelector('#plant-form button[type="submit"]');
   _isSavingPlant = true;
   try {
-    clearNewPlantPhoto();
-    await saveLocalState();
-    closeModal('form-modal');
-    renderPlants();
-    showToast(id ? 'Planta actualizada' : 'Planta agregada al balcón');
+    await withButtonLoading(submitBtn, 'Guardando...', async () => {
+      clearNewPlantPhoto();
+      await saveLocalState();
+      closeModal('form-modal');
+      renderPlants();
+      showToast(id ? 'Planta actualizada' : 'Planta agregada al balcón');
+    });
   } finally {
     _isSavingPlant = false;
   }
 }
 
-async function deletePlant(id) {
+async function deletePlant(id, btn = null) {
   if (!confirm('¿Seguro que quieres eliminar esta planta y todas sus fotos?')) return;
-  state.plants = state.plants.filter(x => x.id !== id);
-  state.deletedPlantIds = Array.from(new Set([...(state.deletedPlantIds || []), id]));
-  await saveLocalState();
-  closeModal('detail-modal');
-  renderPlants();
-  showToast('Planta eliminada');
+  return withButtonLoading(btn, 'Eliminando...', async () => {
+    state.plants = state.plants.filter(x => x.id !== id);
+    state.deletedPlantIds = Array.from(new Set([...(state.deletedPlantIds || []), id]));
+    await saveLocalState();
+    closeModal('detail-modal');
+    renderPlants();
+    showToast('Planta eliminada');
+  });
 }
 
 /* ===================== SUPABASE SYNC ===================== */
@@ -3842,14 +3901,16 @@ function loadSupabaseInputs() {
   document.getElementById('sb-status').textContent = cfg ? `Conectado al código "${cfg.room}".` : 'Modo local (sin nube configurada).';
 }
 
-async function saveSupabaseConfig() {
+async function saveSupabaseConfig(btn = null) {
   const url = document.getElementById('sb-url').value.trim().replace(/\/$/, '');
   const key = document.getElementById('sb-key').value.trim();
   const room = (document.getElementById('sb-room').value.trim() || 'balcon-principal').toLowerCase();
   if (!url || !key) return showToast('Ingresa la URL y la Anon Key de Supabase');
-  localStorage.setItem('balcon_sb_cfg', JSON.stringify({ url, key, room }));
-  loadSupabaseInputs();
-  await syncNow(true);
+  return withButtonLoading(btn, 'Conectando...', async () => {
+    localStorage.setItem('balcon_sb_cfg', JSON.stringify({ url, key, room }));
+    loadSupabaseInputs();
+    await syncNow(true);
+  });
 }
 
 function disconnectSupabase() {
@@ -4144,7 +4205,8 @@ function mergeStates(local, remote) {
   };
 }
 
-async function syncNow(notify = false) {
+async function syncNow(notify = false, btn = null) {
+  if (btn) return withButtonLoading(btn, 'Sincronizando...', () => syncNow(notify, null));
   const cfg = getSupabaseConfig();
   if (!cfg) { if (notify) showToast('Configura Supabase primero'); return; }
   if (_isSyncing) { if (notify) showToast('Sincronización en curso, espera un momento...'); return; }
@@ -4240,7 +4302,7 @@ function buildExportPayload(includePhotos = true) {
   }));
   return {
     exportedAt: new Date().toISOString(),
-    appVersion: 'v5.8',
+    appVersion: 'v5.9',
     plantCount: plants.length,
     includesPhotos: includePhotos,
     plants,
@@ -4289,12 +4351,12 @@ async function downloadOrShareJSON(payload, suffix = '') {
   showToast(`JSON descargado (${payload.plants.length} plantas · ${sizeLabel})`);
 }
 
-async function exportJSON() {
-  await downloadOrShareJSON(buildExportPayload(true), '');
+async function exportJSON(btn = null) {
+  return withButtonLoading(btn, 'Exportando...', () => downloadOrShareJSON(buildExportPayload(true), ''));
 }
 
-async function exportJSONLight() {
-  await downloadOrShareJSON(buildExportPayload(false), '_sin_fotos');
+async function exportJSONLight(btn = null) {
+  return withButtonLoading(btn, 'Exportando...', () => downloadOrShareJSON(buildExportPayload(false), '_sin_fotos'));
 }
 
 function importJSON(e) {
