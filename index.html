@@ -917,7 +917,7 @@
     <div class="rx-card" style="margin-bottom:14px;">
       <h2 style="margin:0 0 6px; font-size:15px; font-weight:600;">Sincronización en tiempo real (Supabase)</h2>
       <p style="margin:0 0 12px; font-size:13px; color:var(--sage-11);">
-        Opcional: conecta tu proyecto gratuito de Supabase para compartir las mismas fotos, apodos y alertas entre dos celulares.
+        Conecta tu proyecto gratuito de Supabase para compartir fotos, apodos y alertas entre celular y computador (sincroniza al guardar, al abrir/volver a la app y con el botón manual).
       </p>
       <div class="rx-field">
         <label class="rx-label">Supabase Project URL</label>
@@ -957,7 +957,7 @@
 
     <!-- Install Guide -->
     <div class="rx-card">
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;"><h2 style="margin:0; font-size:15px; font-weight:600;">Instalar en el celular</h2><span class="rx-badge rx-badge-sage">v5.2</span></div>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;"><h2 style="margin:0; font-size:15px; font-weight:600;">Instalar en el celular</h2><span class="rx-badge rx-badge-sage">v5.3</span></div>
       <ul style="margin:0; padding-left:18px; font-size:13px; color:var(--sage-11); line-height:1.6;">
         <li><strong>iPhone (Safari):</strong> Toca <em>Compartir</em> → <em>Agregar a inicio</em>.</li>
         <li><strong>Android (Chrome):</strong> Menú ⋮ → <em>Agregar a la pantalla principal</em>.</li>
@@ -3945,7 +3945,6 @@ async function init() {
 
   if (getSupabaseConfig()) {
     await syncNow(false);
-    setInterval(() => syncNow(false), 25000);
   }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && getSupabaseConfig()) {
